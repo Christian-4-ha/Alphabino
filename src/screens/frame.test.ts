@@ -87,10 +87,48 @@ describe('startFrame', () => {
     expect(over).toBe(true);
   });
 
-  it('hands the shared speaker to every screen', () => {
+  it('hands every screen a speaker that works until the screen is left', async () => {
+    const calls: string[] = [];
+    speaker = {
+      letter: async () => { calls.push('letter'); },
+      picture: async () => { calls.push('picture'); },
+      say: async () => { calls.push('say'); },
+      stop: () => { calls.push('stop'); },
+      hasGermanVoice: () => true,
+      unlock: () => { calls.push('unlock'); },
+    };
+    const wal = { id: 'de:wal', letter: 'W' as const, word: 'Wal', src: '' };
+    const useAll = async (nav: Nav) => {
+      calls.length = 0;
+      await nav.speaker.letter('W');
+      await nav.speaker.picture(wal);
+      await nav.speaker.say('Hallo');
+      nav.speaker.stop();
+    };
     startFrame(host, speaker, screen('a'));
+    await useAll(navs.a);
+    expect(calls).toEqual(['letter', 'picture', 'say', 'stop']);
+    expect(navs.a.speaker.hasGermanVoice()).toBe(true);
     navs.a.go(screen('b'));
-    expect(navs.a.speaker).toBe(speaker);
-    expect(navs.b.speaker).toBe(speaker);
+    await useAll(navs.a);
+    expect(calls).toEqual([]);
+    await useAll(navs.b);
+    expect(calls).toHaveLength(4);
+  });
+
+  it('moves the focus to the new screen, unless that screen has set it itself', () => {
+    document.body.replaceChildren(host);
+    startFrame(host, speaker, screen('a'));
+    expect(document.activeElement).toBe(document.body);
+    navs.a.go(screen('b'));
+    expect(document.activeElement).toBe(host.firstElementChild);
+    expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
+    const field = document.createElement('input');
+    navs.b.go((root) => {
+      root.append(field);
+      field.focus();
+      return () => {};
+    });
+    expect(document.activeElement).toBe(field);
   });
 });

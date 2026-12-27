@@ -127,6 +127,14 @@ test('settings open from the profiles and the menu and lead back', async ({ page
   await expect(page.getByRole('button', { name: 'Willi' })).toBeVisible();
 });
 
+test('a new screen takes the focus without a visible ring, and the menu has a heading', async ({ page }) => {
+  await createFirstChild(page, 'Willi');
+  await page.getByRole('button', { name: 'Willi' }).tap();
+  await expect(page.getByRole('heading', { name: 'Menü' })).toBeAttached();
+  await expect(page.locator('.screen')).toBeFocused();
+  expect(await page.locator('.screen').evaluate((node) => getComputedStyle(node).outlineStyle)).toBe('none');
+});
+
 test('a tapped mode opens and says its name, uninterrupted by the change', async ({ page }) => {
   await fakeVoice(page);
   await createFirstChild(page, 'Willi');
@@ -170,9 +178,12 @@ test.describe('storage trouble', () => {
 
   test('does not wait for ever for a storage that never answers', async ({ page }) => {
     await page.addInitScript(() => {
-      IDBFactory.prototype.open = () => new EventTarget() as IDBOpenDBRequest;
+      // A real request as far as the library can tell, but without any event.
+      IDBFactory.prototype.open = () => Object.setPrototypeOf(new EventTarget(), IDBOpenDBRequest.prototype);
     });
     await page.goto('./');
+    await page.waitForTimeout(3000);
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Noch einmal versuchen' })).toBeVisible({ timeout: 8000 });
   });
 });

@@ -15,6 +15,7 @@ export const menuScreen = (profile: Profile): Screen => (root, nav) => {
     el('span', { className: 'mode-tile__name' }, mode.name),
   ));
   root.append(
+    el('h1', { className: 'visually-hidden' }, 'Menü'),
     el('header', { className: 'bar' },
       button(
         { className: 'who', label: `${profile.name}: Kind wechseln`, onTap: () => nav.go(profilesScreen) },

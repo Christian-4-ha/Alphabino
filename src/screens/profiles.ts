@@ -7,30 +7,21 @@ import type { Nav, Screen } from './frame';
 import { iconButton } from './icons';
 import { menuScreen } from './menu';
 import { settingsScreen } from './settings';
-
-/** Now and then Safari's database gives no answer at all. */
-const LOAD_LIMIT_MS = 5_000;
+import { answerInTime, troubleMessage } from './trouble';
 
 function wordmark(): HTMLElement {
   const blocks = [...'Alphabino'].map((letter) => el('span', { ariaHidden: 'true' }, letter));
   return el('h1', { className: 'wordmark', ariaLabel: 'Alphabino' }, ...blocks);
 }
 
-function load(): Promise<Profile[]> {
-  return new Promise((resolve, reject) => {
-    setTimeout(() => reject(new Error('The storage does not answer')), LOAD_LIMIT_MS);
-    listProfiles().then(resolve, reject);
-  });
-}
-
 /** The start of the app: every child finds itself here. Without any child it goes on to the form. */
 export const profilesScreen: Screen = (root, nav) => {
-  load().then(
+  answerInTime(listProfiles()).then(
     (profiles) => {
       if (profiles.length === 0) nav.go(firstChildScreen);
       else showProfiles(root, nav, profiles);
     },
-    () => showTrouble(root),
+    () => root.append(el('div', { className: 'stage' }, troubleMessage())),
   );
   return () => {};
 };
@@ -46,16 +37,6 @@ function showProfiles(root: HTMLElement, nav: Nav, profiles: Profile[]): void {
       wordmark(), iconButton('settings', 'Einstellungen', () => nav.go(settingsScreen))),
     el('div', { className: 'stage' }, el('div', { className: 'children' }, ...cards)),
   );
-}
-
-function showTrouble(root: HTMLElement): void {
-  root.append(el('div', { className: 'stage' },
-    el('section', { className: 'message block', role: 'alert' },
-      el('h1', {}, 'Hinweis für Eltern'),
-      el('p', {}, 'Alphabino kommt gerade nicht an die gespeicherten Daten auf diesem Gerät.'),
-      el('p', {}, 'Wenn es auch beim nächsten Versuch nicht klappt: die App ganz schließen und neu öffnen.'),
-      // Reloading also clears a connection that hangs.
-      button({ className: 'action', onTap: () => location.reload() }, 'Noch einmal versuchen'))));
 }
 
 /** First start: parents enter the first child without passing the gate of the settings. */
