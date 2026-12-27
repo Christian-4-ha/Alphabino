@@ -304,8 +304,8 @@ test.describe('the switches for capital and small letters', () => {
     test(`leave the only one on, which wiggles: ${only}`, async ({ page }) => {
       await openLetters(page, ['W'], { caseMode });
       await settled(page);
-      await button(page, only).tap();
-      await expect(button(page, only)).toHaveClass(/is-wiggling/);
+      // Looked at in the same moment, because it is soon over.
+      expect(await button(page, only).evaluate((node: HTMLElement) => { node.click(); return node.className; })).toContain('is-wiggling');
       await expect(button(page, only)).not.toHaveClass(/is-wiggling/);
       await expectForms(page, display);
       await tapFast(page, button(page, only), 3);
