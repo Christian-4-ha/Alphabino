@@ -1,4 +1,4 @@
-import type { Content, Letter, LetterSound, Picture } from './types';
+import type { BuiltInPicture, Content, Letter, LetterSound } from './types';
 
 // [word, file name]; the first entry of a letter is its default picture.
 const words: Record<Letter, [string, string][]> = {
@@ -91,7 +91,7 @@ const sounds: Record<Letter, LetterSound> = {
 
 const letters = Object.keys(words) as Letter[];
 
-const pictures: Picture[] = letters.flatMap((letter) =>
+const pictures: BuiltInPicture[] = letters.flatMap((letter) =>
   words[letter].map(([word, file]) => ({ id: `de:${file}`, letter, word, src: `pictures/${file}.svg` })),
 );
 

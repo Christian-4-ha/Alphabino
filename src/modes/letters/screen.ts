@@ -5,13 +5,14 @@ import { iconButton } from '../../screens/icons';
 import { menuScreen } from '../../screens/menu';
 import { answerInTime, troubleMessage } from '../../screens/trouble';
 import { loadLibrary } from '../../storage/library';
+import type { Library } from '../../storage/library';
 import type { Profile } from '../../storage/profiles';
 import { loadProgress, saveProgress } from '../../storage/progress';
 import { createBoard } from './board';
 import { createGame } from './game';
 import type { Game } from './game';
 import { MODE_ID } from './id';
-import { createImages, withoutBroken } from './images';
+import { createImages, loadAhead } from './images';
 import type { Images } from './images';
 import { letterFontReady } from './letter-card';
 
@@ -24,17 +25,17 @@ const NEXT_LIMIT_MS = 500;
 
 const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
-async function load(profile: Profile, images: Images): Promise<Game> {
+async function load(profile: Profile, images: Images): Promise<{ game: Game; library: Library }> {
   const content = getContent('de');
   const [library, progress] = await answerInTime(Promise.all([
     loadLibrary(profile, content),
     loadProgress(profile.id, MODE_ID),
   ]));
-  const [usable] = await Promise.all([withoutBroken(library, content, images), letterFontReady()]);
-  void images.ready(Object.values(usable.standards));
-  return createGame({
-    content, library: usable, progress, caseMode: profile.caseMode, active: profile.active, random: Math.random,
+  await letterFontReady();
+  const game = createGame({
+    content, library, progress, caseMode: profile.caseMode, active: profile.active, random: Math.random, isBroken: images.isBroken,
   });
+  return { game, library };
 }
 
 export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
@@ -48,7 +49,12 @@ export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
   let leave = () => {};
   let left = false;
   load(profile, images).then(
-    (game) => { if (!left) leave = play(root, nav, game, images, profile.id); },
+    ({ game, library }) => {
+      if (left) return;
+      leave = play(root, nav, game, images, profile.id);
+      // After the images of the first task, which come first that way.
+      void loadAhead(Object.values(library.standards), images, () => left);
+    },
     (error: unknown) => {
       console.error('Letters not loaded', error);
       root.append(el('div', { className: 'stage' }, troubleMessage()));
@@ -141,6 +147,10 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId
     const mine = turn;
     beginChange();
     await images.ready(game.task.options, imageLimitMs);
+    while (turn === mine && game.task.options.some(images.isBroken)) {
+      game.replaceBroken();
+      await images.ready(game.task.options, imageLimitMs);
+    }
     if (turn !== mine) return;
     board.showTask(game.task);
     if (!board.element.isConnected) root.append(board.element);

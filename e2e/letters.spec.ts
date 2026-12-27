@@ -421,6 +421,51 @@ test.describe('own photos', () => {
     }
   });
 
+  test('of which there are many do not keep a slow device from starting', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await addPhoto(page, 'own:0', 'Opa Willi', [40, 40]);
+    // Three more for every letter, one of them its standard.
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const request = indexedDB.open('alphabino');
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction(['media', 'ownPictures', 'settings'], 'readwrite');
+        const media = tx.objectStore('media').get('own:0');
+        media.onsuccess = () => {
+          const standards: Record<string, string> = {};
+          for (const letter of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+            for (const n of [1, 2, 3]) {
+              const id = `own:${letter}${n}`;
+              tx.objectStore('media').put(media.result, id);
+              tx.objectStore('ownPictures').put({ id, letter, word: `${letter}${n}`, image: { mediaId: id } });
+              standards[letter] = id;
+            }
+          }
+          tx.objectStore('settings').put({ letterAudio: 'sound', standards, hidden: [] }, 'settings');
+        };
+        tx.oncomplete = () => { db.close(); resolve(); };
+      };
+    }));
+    await page.addInitScript(() => {
+      const get = IDBObjectStore.prototype.get;
+      IDBObjectStore.prototype.get = function (key) {
+        // Reading a photo keeps this device busy.
+        if (this.name === 'media') for (const end = performance.now() + 100; performance.now() < end;);
+        return get.call(this, key);
+      };
+    });
+    await visit(page);
+    await button(page, 'Willi').tap();
+    await button(page, 'Buchstaben lernen').tap();
+    await expect(letterCard(page)).toBeVisible({ timeout: 4_000 });
+    await expect(pick(page, 'W3')).toBeVisible();
+    expect(await page.locator('.pick img').evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+    await pick(page, 'W3').tap();
+    await more(page).tap();
+    await expect(found(page)).toHaveAccessibleName('Wal');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
   test('that cannot be shown make way for the usual picture', async ({ page }) => {
     await openLetters(page, ['W']);
     await addPhoto(page, 'own:broken', 'Opa Willi', [10, 10], true);

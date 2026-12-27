@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bytes, clearDatabase, putMedia } from './db.testkit';
 import { getContent } from '../content';
 import { loadLibrary } from './library';
-import { getMediaUrl } from './media';
 import { deleteOwnPicture, saveOwnPicture } from './pictures';
 import type { Profile } from './profiles';
 import { saveSettings } from './settings';
@@ -30,11 +29,11 @@ describe('loadLibrary', () => {
     expect(Object.values(byLetter).flat()).toEqual(content.pictures);
   });
 
-  it('adds own pictures with a usable URL after the built-in ones', async () => {
+  it('adds own pictures after the built-in ones', async () => {
     const mediaId = await addWilli();
     const { byLetter } = await loadLibrary(child, content);
     expect(ids(byLetter.W)).toEqual(['de:wal', 'de:wolf', 'de:wolke', 'de:wurm', 'own:willi']);
-    expect(byLetter.W[4]).toEqual({ id: 'own:willi', letter: 'W', word: 'Willi', src: await getMediaUrl(mediaId) });
+    expect(byLetter.W[4]).toEqual({ id: 'own:willi', letter: 'W', word: 'Willi', src: { mediaId } });
   });
 
   it('takes the standard from the child, then the settings, then the content', async () => {
@@ -80,17 +79,18 @@ describe('loadLibrary', () => {
     expect(ids((await loadLibrary(child, content)).byLetter.W)).toEqual(['own:willi']);
   });
 
-  it('skips an own picture whose image is missing', async () => {
-    await saveOwnPicture({ id: 'own:willi', letter: 'W', word: 'Willi', image: { mediaId: 'gone' } });
-    expect(ids((await loadLibrary(child, content)).byLetter.W)).not.toContain('own:willi');
-  });
-
-  it('leaves the photo of a hidden own picture in the storage', async () => {
+  it('leaves out a hidden own picture', async () => {
     await addWilli();
-    const create = vi.spyOn(URL, 'createObjectURL');
     await saveSettings({ ...settings, hidden: [...ids(content.pictures), 'own:willi'] });
     // Not even as the last resort of its letter.
     expect(ids((await loadLibrary(child, content)).byLetter.W)).toEqual(['de:wal']);
+  });
+
+  it('reads no photo, however many there are', async () => {
+    await addWilli();
+    const create = vi.spyOn(URL, 'createObjectURL');
+    await saveSettings({ ...settings, standards: { W: 'own:willi' } });
+    await loadLibrary(child, content);
     expect(create).not.toHaveBeenCalled();
     create.mockRestore();
   });

@@ -18,8 +18,8 @@ function libraryWith(own: Picture[] = []): Library {
   return { standards, byLetter };
 }
 
-const start = (over: { active?: Letter[]; progress?: Progress; library?: Library } = {}) => createGame({
-  content, library: libraryWith(), caseMode: 'mixed', active: content.letters, progress: undefined, random: seeded(1), ...over,
+const start = (over: { active?: Letter[]; progress?: Progress; library?: Library; isBroken?: (p: Picture) => boolean } = {}) => createGame({
+  content, library: libraryWith(), caseMode: 'mixed', active: content.letters, progress: undefined, random: seeded(1), isBroken: () => false, ...over,
 });
 
 const right = (game: ReturnType<typeof start>) => game.task.options.find((p) => p.id === game.task.correctId)!;
@@ -73,6 +73,37 @@ describe('createGame', () => {
     expect(words).toEqual(['Wolf', 'Wolke', 'Wurm', 'Wal', 'Wolf']);
     game.next();
     expect(game.shown.word).toBe('Wal');
+  });
+
+  it('replaces a photo that turns out to be broken, for the same letter', () => {
+    const own = content.letters.map((l): Picture => ({ id: `own:${l}`, letter: l, word: `${l}x`, src: 'blob:1' }));
+    const broken = new Set<string>();
+    const game = start({ library: libraryWith(own), isBroken: (p) => broken.has(p.id) });
+    const { letter, options } = game.task;
+    options.forEach((p) => broken.add(p.id));
+    game.replaceBroken();
+    expect(game.task.letter).toBe(letter);
+    expect(game.task.correctId).toBe(content.pictures.find((p) => p.letter === letter)!.id);
+    expect(game.task.options).toHaveLength(4);
+    for (const option of game.task.options) expect(broken).not.toContain(option.id);
+    expect(game.shown.id).toBe(game.task.correctId);
+  });
+
+  it('leaves broken photos out behind the arrow, but never a letter without a picture', () => {
+    const photo = (n: number): Picture => ({ id: `own:${n}`, letter: 'W', word: `Willi ${n}`, src: 'blob:1' });
+    const library = libraryWith();
+    library.byLetter.W = [photo(1), photo(2), photo(3)];
+    const broken = new Set(['own:2']);
+    const game = start({ active: ['W'], library, isBroken: (p) => broken.has(p.id) });
+    expect(game.pictures.map((p) => p.id)).toEqual(['own:1', 'own:3']);
+    game.choose(right(game));
+    game.showAnother();
+    expect(game.shown.id).toBe('own:3');
+    game.showAnother();
+    expect(game.shown.id).toBe('own:1');
+    broken.add('own:1').add('own:3');
+    game.next();
+    expect(right(game).id).toBe('de:wal');
   });
 
   it('goes on when the active letters have changed since', () => {

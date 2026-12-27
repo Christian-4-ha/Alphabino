@@ -6,7 +6,11 @@ export interface Picture {
   id: string;
   letter: Letter;
   word: string;
-  /** Path relative to the app's base URL. */
+  /** Path relative to the app's base URL, or a photo in the storage. */
+  src: string | { mediaId: string };
+}
+
+export interface BuiltInPicture extends Picture {
   src: string;
 }
 
@@ -22,7 +26,7 @@ export interface Content {
   lang: 'de';
   letters: Letter[];
   /** The first picture of a letter is its default. */
-  pictures: Picture[];
+  pictures: BuiltInPicture[];
   /** Letters that can sound alike and therefore must not compete by ear. */
   soundGroups: Letter[][];
   /**
