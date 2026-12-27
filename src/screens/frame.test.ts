@@ -6,7 +6,6 @@ import type { Nav, Screen } from './frame';
 
 let log: string[];
 let host: HTMLElement;
-let endSpeech: () => void;
 let speaker: Speaker;
 
 /** A screen that writes down its life; its latest `nav` lands in `navs`. */
@@ -27,7 +26,7 @@ beforeEach(() => {
     recording: async () => true,
     say: vi.fn((text: string) => {
       log.push(`say ${text}`);
-      return new Promise<void>((resolve) => { endSpeech = resolve; });
+      return new Promise<void>(() => {});
     }),
     stop: () => { log.push('stop'); },
     hasGermanVoice: () => true,
@@ -74,18 +73,11 @@ describe('startFrame', () => {
     expect(log).toContain('clean first');
   });
 
-  it('speaks the announcement after silencing the old screen and tells the new one when it is over', async () => {
+  it('speaks the announcement after silencing the old screen, without keeping the new one waiting', () => {
     startFrame(host, speaker, screen('a'));
     log = [];
     navs.a.go(screen('b'), 'Hallo');
     expect(log).toEqual(['clean a', 'stop', 'say Hallo', 'mount b']);
-    let over = false;
-    void navs.b.announced.then(() => { over = true; });
-    await Promise.resolve();
-    expect(over).toBe(false);
-    endSpeech();
-    await navs.b.announced;
-    expect(over).toBe(true);
   });
 
   it('hands every screen a speaker that works until the screen is left', async () => {

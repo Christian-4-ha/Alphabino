@@ -115,6 +115,7 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId
       void speaker.picture(picture);
       endChangeSoon();
     }),
+    onFound: onTap(() => { void speaker.picture(game.shown); }),
     onListen: onTap(() => {
       if (game.solved) void speaker.picture(game.shown);
       else void nameOptions();
@@ -143,6 +144,7 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId
     board.highlight(null);
   }
 
+  /** In silence: hearing the letter would give the answer away. */
   async function showTask(imageLimitMs?: number): Promise<void> {
     const mine = turn;
     beginChange();
@@ -157,8 +159,6 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId
     endChangeSoon();
     // Ahead of the arrow.
     void images.ready(game.pictures);
-    await nav.announced;
-    if (turn === mine) void speaker.letter(game.task.letter);
   }
 
   void showTask();

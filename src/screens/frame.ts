@@ -12,12 +12,6 @@ export interface Nav {
    * left, calls do nothing, so data that arrives late cannot pull anybody back.
    */
   go(screen: Screen, announce?: string): void;
-  /**
-   * Resolves when the announcement on the way here is over or was cut off; at
-   * once without one. Never rejects. A screen that starts to speak by itself
-   * waits for it, because a new sound would cut the announcement off.
-   */
-  announced: Promise<void>;
   /** Falls silent for good once this screen has been left, so it cannot disturb the next one. */
   speaker: Speaker;
 }
@@ -62,9 +56,9 @@ export function startFrame(host: HTMLElement, speaker: Speaker, first: Screen): 
       cleanUp?.();
     };
 
+    if (announce !== undefined) void speaker.say(announce);
     cleanUp = screen(root, {
       go: (next, text) => { if (!left) show(next, text); },
-      announced: announce === undefined ? Promise.resolve() : speaker.say(announce),
       speaker: guarded(speaker, () => left),
     });
     // It has already passed on to another screen while it was being mounted.

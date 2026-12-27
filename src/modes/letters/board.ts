@@ -9,6 +9,8 @@ import { drawLetter } from './letter-card';
 export interface BoardTaps {
   onLetter(): void;
   onPick(picture: Picture): void;
+  /** The big picture after the solution. */
+  onFound(): void;
   /** The speaker on the right: all pictures before the solution, one after it. */
   onListen(): void;
   onMore(): void;
@@ -45,7 +47,8 @@ function tool(className: string, name: IconName, label: string, onTap: () => voi
 }
 
 export function createBoard(images: Images, taps: BoardTaps): Board {
-  const letter = el('div', { className: 'letter-card block', role: 'img' });
+  // A shortcut only: the speaker below it does the same and can be reached by everybody.
+  const letter = el('div', { className: 'letter-card block', role: 'img', onclick: taps.onLetter });
   const options = el('div', { className: 'picks' });
   const solution = el('div', { className: 'solution', hidden: true });
 
@@ -61,7 +64,7 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
       el('div', { className: 'tools' }, listen, more, next)));
 
   let shown = new Map<string, HTMLButtonElement>();
-  let found: HTMLElement | undefined;
+  let found: HTMLButtonElement | undefined;
 
   function setSolved(solved: boolean, hasMore: boolean): void {
     options.classList.toggle('is-over', solved);
@@ -69,6 +72,11 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
     listen.setAttribute('aria-label', solved ? 'Wort anhören' : 'Bilder anhören');
     more.hidden = !hasMore;
     next.hidden = !solved;
+  }
+
+  function fill(target: HTMLButtonElement, picture: Picture): void {
+    target.setAttribute('aria-label', `${picture.word} anhören`);
+    target.replaceChildren(images.of(picture));
   }
 
   return {
@@ -93,7 +101,8 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
       setTimeout(() => node?.classList.remove('is-wiggling'), WIGGLE_MS);
     },
     showSolution(picture, hasMore) {
-      found = el('div', { className: 'found block' }, images.of(picture));
+      found = button({ className: 'found block', onTap: taps.onFound });
+      fill(found, picture);
       found.dataset.corner = String([...shown.keys()].indexOf(picture.id));
       // Its own box is empty now, because the image has moved.
       shown.get(picture.id)?.classList.add('is-found');
@@ -101,8 +110,9 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
       setSolved(true, hasMore);
     },
     showAnother(picture) {
-      found?.classList.add('is-swapped');
-      found?.replaceChildren(images.of(picture));
+      if (!found) return;
+      found.classList.add('is-swapped');
+      fill(found, picture);
     },
   };
 }

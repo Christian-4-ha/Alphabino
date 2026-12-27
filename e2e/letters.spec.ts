@@ -69,7 +69,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test('asks for a letter with four pictures and says it after the name of the mode', async ({ page }) => {
+test('shows a letter with four pictures and does not say it', async ({ page }) => {
   await openLetters(page, ['W'], { caseMode: 'both' });
   await expect(letterCard(page)).toHaveAccessibleName('Buchstabe W w');
   await expect(picks(page)).toHaveCount(4);
@@ -77,7 +77,23 @@ test('asks for a letter with four pictures and says it after the name of the mod
   await expect(more(page)).toBeHidden();
   await expect(next(page)).toBeHidden();
   expect(await page.locator('.pick img').evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
-  await expect.poll(() => said(page)).toEqual(['Buchstaben lernen', 'W']);
+  // Hearing the letter would give the answer away.
+  await settled(page);
+  expect(await said(page)).toEqual(['Buchstaben lernen']);
+});
+
+test('no task makes a sound by itself', async ({ page }) => {
+  await openLetters(page, ['W', 'M']);
+  for (let i = 0; i < 3; i++) {
+    const word = (await wordsOf(page)).includes('Wal') ? 'Wal' : 'Maus';
+    await pick(page, word).tap();
+    await expectSaid(page, [word]);
+    const count = (await said(page)).length;
+    await next(page).tap();
+    await expect(pick(page, word === 'Wal' ? 'Maus' : 'Wal')).toBeVisible();
+    await settled(page);
+    expect((await said(page)).slice(count)).toEqual([]);
+  }
 });
 
 test('a wrong picture wiggles, says its name and leaves the task open', async ({ page }) => {
@@ -120,7 +136,23 @@ test('the right picture grows and brings the arrow and the next letter', async (
   await expect(pick(page, other)).toBeVisible();
   await expect(next(page)).toBeHidden();
   await expect(more(page)).toBeHidden();
-  await expectSaid(page, [letter === 'W' ? 'M' : 'W']);
+});
+
+test('the solved picture says its word again', async ({ page }) => {
+  await openLetters(page, ['W']);
+  await pick(page, 'Wal').tap();
+  await expectSaid(page, ['Wal']);
+  await button(page, 'Wal anhören').tap();
+  await expectSaid(page, ['Wal', 'Wal']);
+  await more(page).tap();
+  await expectSaid(page, ['Wolf']);
+  await expect(button(page, 'Wal anhören')).toHaveCount(0);
+  await button(page, 'Wolf anhören').tap();
+  await expectSaid(page, ['Wolf', 'Wolf']);
+  expect((await progress(page))?.taskCount).toBe(1);
+  await next(page).tap();
+  await expect(picks(page)).toHaveCount(4);
+  await expect(page.getByRole('button', { name: /^Wo?[a-z]+ anhören$/ })).toHaveCount(0);
 });
 
 test('the arrow goes through all pictures of the letter and starts again', async ({ page }) => {
@@ -146,8 +178,9 @@ test('a letter with a single picture has no arrow', async ({ page }) => {
 test('the left speaker says the letter, before and after the solution', async ({ page }) => {
   await openLetters(page, ['W'], { caseMode: 'lower' });
   await expect(letterCard(page)).toHaveAccessibleName('Buchstabe w');
-  await expectSaid(page, ['W']);
   await button(page, 'Buchstaben anhören').tap();
+  await expectSaid(page, ['Buchstaben lernen', 'W']);
+  await letterCard(page).tap();
   await expectSaid(page, ['W', 'W']);
   await pick(page, 'Wal').tap();
   await expectSaid(page, ['Wal']);
@@ -189,7 +222,6 @@ test.describe('naming the pictures', () => {
   })) {
     test(`ends at once with ${what}`, async ({ page }) => {
       await openLetters(page, ['W']);
-      await expectSaid(page, ['W']);
       const first = (await wordsOf(page))[0];
       await button(page, 'Bilder anhören').tap();
       await expectSaid(page, [first]);
@@ -222,7 +254,7 @@ test.describe('fast taps', () => {
     const before = (await said(page)).length;
     await tapFast(page, next(page), 3);
     await settled(page);
-    expect((await said(page)).slice(before)).toEqual([letter === 'W' ? 'M' : 'W']);
+    expect((await said(page)).slice(before)).toEqual([]);
     await expect(picks(page)).toHaveCount(4);
   });
 
@@ -307,7 +339,7 @@ test.describe('when loading hangs', () => {
   });
 });
 
-test('a tap before the first letter is said is not talked over', async ({ page }) => {
+test('a tap while the name of the mode is spoken is not talked over', async ({ page }) => {
   await fakeVoice(page, 4500);
   await openLetters(page, ['W']);
   const wrong = (await wordsOf(page)).find((word) => word !== 'Wal')!;
@@ -316,7 +348,7 @@ test('a tap before the first letter is said is not talked over', async ({ page }
   expect(await said(page)).toEqual(['Buchstaben lernen', wrong]);
 });
 
-test('leaving before the first letter is said keeps the menu quiet', async ({ page }) => {
+test('leaving while the name of the mode is spoken keeps the menu quiet', async ({ page }) => {
   await fakeVoice(page, 4500);
   await openLetters(page, ['W']);
   await button(page, 'Zum Menü').tap();

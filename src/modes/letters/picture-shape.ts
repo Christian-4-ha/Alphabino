@@ -13,7 +13,7 @@ const SQUARE = 1;
 export function measurePictureShape(root: HTMLElement): number {
   const nothing = () => {};
   const board = createBoard(createImages(), {
-    onLetter: nothing, onPick: nothing, onListen: nothing, onMore: nothing, onNext: nothing,
+    onLetter: nothing, onPick: nothing, onFound: nothing, onListen: nothing, onMore: nothing, onNext: nothing,
   });
   const bar = el('header', { className: 'bar' }, el('span', { className: 'icon-button' }));
   const box = el('div', { className: 'pick block' });
