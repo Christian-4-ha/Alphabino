@@ -14,7 +14,7 @@ test.use({
 });
 
 /** Why tests that really record are left out. */
-const NO_MICROPHONE = 'Only Chromium has a fake microphone; recording in Safari is on the checklist for real devices';
+const NO_MICROPHONE = 'Only Chromium has a fake microphone, and WebKit on Linux has no MediaRecorder either; recording in Safari is on the checklist for real devices';
 
 const recorder = (page: Page) => page.getByRole('dialog');
 const recordings = (page: Page) => read<string>(page, 'recordings');
@@ -292,6 +292,8 @@ test.describe('recordings', () => {
 
 test.describe('without a microphone', () => {
   const refuse = (page: Page, name: string) => page.evaluate((errorName) => {
+    // Playwright's WebKit has none on Linux, unlike Safari; without one the app does not even ask for the microphone.
+    window.MediaRecorder ??= class {} as unknown as typeof MediaRecorder;
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', errorName));
   }, name);
 
