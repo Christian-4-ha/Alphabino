@@ -73,6 +73,42 @@ async function tapFast(page: Page, target: Locator, times: number): Promise<void
   for (let i = 0; i < times; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
 }
 
+interface Ink { text: string; left: number; right: number; top: number; bottom: number }
+interface Card { width: number; height: number; lines: number[]; glyphs: Ink[] }
+
+/** Everything on the letter card, in CSS px from its upper left corner. */
+const readCard = (page: Page): Promise<Card> => letterCard(page).evaluate((card) => {
+  // Measured at rest.
+  document.getAnimations().forEach((animation) => animation.finish());
+  const outer = card.getBoundingClientRect();
+  const context = document.createElement('canvas').getContext('2d')!;
+  const glyphs = [...card.querySelectorAll<SVGGraphicsElement>('.glyph')].map((node) => {
+    if (node.tagName !== 'text') {
+      const r = node.getBoundingClientRect();
+      return { text: node.dataset.letter!, left: r.left - outer.left, right: r.right - outer.left, top: r.top - outer.top, bottom: r.bottom - outer.top };
+    }
+    // The real ink: the box of an SVG text is that of its font.
+    const style = getComputedStyle(node);
+    context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    const ink = context.measureText(node.textContent!);
+    const m = node.getScreenCTM()!;
+    const x = m.e + Number(node.getAttribute('x')) * m.a - outer.left;
+    const y = m.f - outer.top;
+    return {
+      text: node.textContent!,
+      left: x - ink.actualBoundingBoxLeft * m.a,
+      right: x + ink.actualBoundingBoxRight * m.a,
+      top: y - ink.actualBoundingBoxAscent * m.d,
+      bottom: y + ink.actualBoundingBoxDescent * m.d,
+    };
+  });
+  const lines = [...card.querySelectorAll('line')].map((line) => {
+    const r = line.getBoundingClientRect();
+    return r.top + r.height / 2 - outer.top;
+  });
+  return { width: outer.width, height: outer.height, lines, glyphs };
+});
+
 /** Longer than any transition of the mode. */
 const settled = (page: Page) => page.waitForTimeout(1300);
 
@@ -668,31 +704,88 @@ for (const [name, viewport] of Object.entries(sizes)) {
       await expectTapSize(page.getByRole('button'));
     });
 
-    test('no letter is cut off', async ({ page }) => {
+    test('every letter sits on the writing lines, in one size and not cut off', async ({ page }) => {
+      test.slow();
       await openLetters(page, ['W']);
-      for (const [caseMode, letter] of [['both', 'W'], ['both', 'M'], ['both', 'Q'], ['lower', 'G'], ['lower', 'J'], ['lower', 'P'], ['upper', 'Q'], ['upper', 'W']]) {
-        await store(page, [{ store: 'profiles', value: child('Willi', { active: [letter], caseMode }), key: 1 }]);
+      /** What is on the card for each letter, in CSS px from its upper left corner. */
+      const seen: Record<string, Card> = {};
+      // The other sizes only show the same on another scale.
+      for (const capitalLetter of name === 'iPad quer' ? 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' : 'CGJLMQW') {
+        await store(page, [{ store: 'profiles', value: child('Willi', { active: [capitalLetter] }), key: 1 }]);
         await enter(page);
-        const rest = await letterCard(page).evaluate((card) => {
-          const outer = card.getBoundingClientRect();
-          const svg = card.querySelector('svg')!;
-          const text = svg.querySelector('text')!;
-          // The real ink: the box of an SVG text is that of its font.
-          const context = document.createElement('canvas').getContext('2d')!;
-          const style = getComputedStyle(text);
-          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-          context.wordSpacing = style.wordSpacing;
-          const ink = context.measureText(text.textContent!);
-          const m = text.getScreenCTM()!;
-          return [
-            m.e - ink.actualBoundingBoxLeft * m.a - outer.left,
-            outer.right - (m.e + ink.actualBoundingBoxRight * m.a),
-            m.f - ink.actualBoundingBoxAscent * m.d - outer.top,
-            outer.bottom - (m.f + ink.actualBoundingBoxDescent * m.d),
-          ];
-        });
-        for (const space of rest) expect(space, `${caseMode} ${letter}`).toBeGreaterThan(5);
+        const card = await readCard(page);
+        expect(card.glyphs.map((g) => g.text).join('')).toBe(`${capitalLetter}${capitalLetter.toLowerCase()}`);
+        seen[capitalLetter] = card;
       }
+      const { width, height, lines } = seen.C;
+      expect(lines).toHaveLength(4);
+      const [ascender, middle, base, descender] = lines;
+      expect(ascender).toBeLessThan(middle);
+      expect(middle).toBeLessThan(base);
+      expect(base).toBeLessThan(descender);
+      const unit = base - ascender;
+      const near = (a: number, b: number, what: string) => expect(Math.abs(a - b), what).toBeLessThan(unit * 0.04);
+      for (const [letter, card] of Object.entries(seen)) {
+        // The lines never move, so all letters have the same scale.
+        expect(card.lines.map(Math.round), letter).toEqual(lines.map(Math.round));
+        const [big, little] = card.glyphs;
+        for (const { text, left, right, top, bottom } of card.glyphs) {
+          for (const space of [left, width - right, top, height - bottom]) expect(space, text).toBeGreaterThan(5);
+          if (!/[gjpqyQ]/.test(text)) near(bottom, base, `${text} stands on the base line`);
+        }
+        if (/[bdfhkl]/.test(little.text)) near(little.top, ascender, `${little.text} reaches the top`);
+        if (/[acegmnopqrsuvwxyz]/.test(little.text)) near(little.top, middle, `${little.text} reaches the middle`);
+        if (/[gjpqy]/.test(little.text)) near(little.bottom, descender, `${little.text} hangs below`);
+        // Clearly, because form alone does not tell C from c.
+        if (/[acegmnopqrsuvwxyz]/.test(little.text)) expect(little.top - big.top, little.text).toBeGreaterThan(unit * 0.2);
+        // The two stand apart, but as a pair in the middle.
+        expect(little.left - big.right, letter).toBeGreaterThan(unit * 0.12);
+        near(big.left, width - little.right, `${letter} is in the middle`);
+      }
+    });
+
+    test('a letter keeps its size when the other one goes', async ({ page }) => {
+      await openLetters(page, ['C']);
+      const [big, little] = (await readCard(page)).glyphs;
+      const heightOf = (g: Ink) => Math.round(g.bottom - g.top);
+      await capital(page).tap();
+      await expectForms(page, 'c');
+      await settled(page);
+      const { glyphs: [alone], width } = await readCard(page);
+      expect([heightOf(alone), Math.round(alone.top)]).toEqual([heightOf(little), Math.round(little.top)]);
+      expect(Math.abs(alone.left - (width - alone.right))).toBeLessThan(2);
+      await capital(page).tap();
+      await small(page).tap();
+      await expectForms(page, 'C');
+      await settled(page);
+      const [capitalAlone] = (await readCard(page)).glyphs;
+      expect([heightOf(capitalAlone), Math.round(capitalAlone.top)]).toEqual([heightOf(big), Math.round(big.top)]);
     });
   });
 }
+
+test('a small l has a foot to the right, unlike a capital I', async ({ page }) => {
+  await openLetters(page, ['L'], { caseMode: 'lower' });
+  await settled(page);
+  // Real pixels: how much ink there is in the upper and in the lower part of the letter, and where.
+  const { glyphs: [l] } = await readCard(page);
+  const shape = await letterCard(page).locator('.glyph').evaluate((node) => {
+    const path = node as SVGPathElement;
+    const box = path.getBBox();
+    const rowAt = (part: number) => {
+      const xs: number[] = [];
+      for (let i = 0; i <= 100; i++) {
+        const point = new DOMPoint(box.x + (box.width * i) / 100, box.y + box.height * part);
+        if (path.isPointInFill(point)) xs.push(i);
+      }
+      return [Math.min(...xs), Math.max(...xs)];
+    };
+    return { tagName: node.tagName, top: rowAt(0.98), bottom: rowAt(0.1) };
+  });
+  expect(l.text).toBe('l');
+  expect(shape.tagName).toBe('path');
+  // The font counts upwards. The stem is on the left, the foot reaches to the right end.
+  expect(shape.top[1]).toBeLessThan(55);
+  expect(shape.bottom[1]).toBeGreaterThan(95);
+  expect(shape.bottom[0]).toBeGreaterThan(0);
+});

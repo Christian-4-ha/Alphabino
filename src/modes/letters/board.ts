@@ -99,7 +99,7 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
   function showLetter(asked: Letter, mode: CaseMode): void {
     const forms = formsOf(asked, mode);
     letter.setAttribute('aria-label', `Buchstabe ${forms.join(' ')}`);
-    letter.replaceChildren(drawLetter(forms.join(' ')));
+    letter.replaceChildren(drawLetter(forms));
     for (const form of ['upper', 'lower'] as const) {
       switches[form].setAttribute('aria-pressed', String(mode === form || mode === 'both'));
     }

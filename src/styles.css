@@ -614,7 +614,29 @@ button.block:active {
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+/* The lines stay where they are; only the letters are new. */
+.letter-card .glyphs {
+  transform-box: fill-box;
+  transform-origin: center;
   animation: arrive 0.35s backwards;
+}
+
+/* Quiet, so that the letter stands out. */
+.line {
+  stroke: #e6cfae;
+  stroke-width: 1;
+}
+
+.line--middle {
+  stroke: #d3b68e;
+  stroke-dasharray: 4 4;
+}
+
+.line--base {
+  stroke: #94755f;
+  stroke-width: 1.3;
 }
 
 .letter-card,
