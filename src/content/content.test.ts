@@ -11,7 +11,7 @@ const alphabet = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
 const table =
   'Affe Ananas Apfel Ameise|Bär Banane Ball Baum Biene|Clown Computer Cowboy|Dino Delfin Drache Dose|' +
   'Elefant Ente Esel Erdbeere|Fisch Frosch Fuchs Feuer Flugzeug|Giraffe Gorilla Gitarre Gans Gurke|' +
-  'Hund Hase Haus Hahn Hammer Herz|Igel Insel Iglu|Jojo Jacke Jeans|Katze Kuh Krokodil Käse Karotte|' +
+  'Hund Hase Haus Hahn Hammer Herz|Igel Insel Iglu|Jojo Jacke|Katze Kuh Krokodil Käse Karotte|' +
   'Löwe Lama Lampe Lolli|Maus Mond Melone Motorrad|Nashorn Nase Nest Nuss|Otter Ohr Orange Oktopus Olive|' +
   'Pinguin Papagei Pizza Pilz|Qualle|Rakete Roboter Regenbogen Ring Rose|Sonne Seehund Salat Sofa|' +
   'Tiger Tomate Traktor Tasse Trommel|Uhr Uhu U-Boot Unterhose|Vogel Vulkan Vase|Wal Wolf Wolke Wurm|' +

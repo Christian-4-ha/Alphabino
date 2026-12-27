@@ -5,7 +5,7 @@ Copyright Google LLC, licensed under the Apache License, Version 2.0.
 They were extracted unchanged in shape from the npm package @iconify-json/noto
 and saved as separate SVG files.
 
-xylophon.svg, yak.svg, iglu.svg and uboot.svg are not part of Noto Emoji. They were
+xylophon.svg, yak.svg, iglu.svg, uboot.svg and jacke.svg are not part of Noto Emoji. They were
 drawn for Alphabino in a matching style.
 
 -------------------------------------------------------------------------------

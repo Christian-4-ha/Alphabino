@@ -11,7 +11,7 @@ const words: Record<Letter, [string, string][]> = {
   G: [['Giraffe', 'giraffe'], ['Gorilla', 'gorilla'], ['Gitarre', 'gitarre'], ['Gans', 'gans'], ['Gurke', 'gurke']],
   H: [['Hund', 'hund'], ['Hase', 'hase'], ['Haus', 'haus'], ['Hahn', 'hahn'], ['Hammer', 'hammer'], ['Herz', 'herz']],
   I: [['Igel', 'igel'], ['Insel', 'insel'], ['Iglu', 'iglu']],
-  J: [['Jojo', 'jojo'], ['Jacke', 'jacke'], ['Jeans', 'jeans']],
+  J: [['Jojo', 'jojo'], ['Jacke', 'jacke']],
   K: [['Katze', 'katze'], ['Kuh', 'kuh'], ['Krokodil', 'krokodil'], ['Käse', 'kaese'], ['Karotte', 'karotte']],
   L: [['Löwe', 'loewe'], ['Lama', 'lama'], ['Lampe', 'lampe'], ['Lolli', 'lolli']],
   M: [['Maus', 'maus'], ['Mond', 'mond'], ['Melone', 'melone'], ['Motorrad', 'motorrad']],

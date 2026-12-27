@@ -1,5 +1,5 @@
 // Writes the Noto Emoji pictures the app needs as standalone SVG files.
-// xylophon, yak, iglu and uboot are not in the set; they are drawn by hand in public/pictures.
+// xylophon, yak, iglu, uboot and jacke are drawn by hand in public/pictures (Noto has no fitting one).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
@@ -16,17 +16,17 @@ const pictures = {
   giraffe: 'giraffe', gorilla: 'gorilla', gitarre: 'guitar', gans: 'goose', gurke: 'cucumber',
   hund: 'dog', hase: 'rabbit', haus: 'house', hahn: 'rooster', hammer: 'hammer', herz: 'red-heart',
   igel: 'hedgehog', insel: 'desert-island',
-  jojo: 'yo-yo', jacke: 'coat', jeans: 'jeans',
+  jojo: 'yo-yo',
   katze: 'cat', kuh: 'cow', krokodil: 'crocodile', kaese: 'cheese-wedge', karotte: 'carrot',
   loewe: 'lion', lama: 'llama', lampe: 'light-bulb', lolli: 'lollipop',
   maus: 'mouse', mond: 'crescent-moon', melone: 'watermelon', motorrad: 'motorcycle',
-  nashorn: 'rhinoceros', nase: 'nose', nest: 'nest-with-eggs', nuss: 'chestnut',
+  nashorn: 'rhinoceros', nase: 'nose', nest: 'nest-with-eggs', nuss: 'peanuts',
   otter: 'otter', ohr: 'ear', orange: 'tangerine', oktopus: 'octopus', olive: 'olive',
   pinguin: 'penguin', papagei: 'parrot', pizza: 'pizza', pilz: 'mushroom',
   qualle: 'jellyfish',
   rakete: 'rocket', roboter: 'robot', regenbogen: 'rainbow', ring: 'ring', rose: 'rose',
   sonne: 'sun', seehund: 'seal', salat: 'green-salad', sofa: 'couch-and-lamp',
-  tiger: 'tiger', tomate: 'tomato', traktor: 'tractor', tasse: 'teacup-without-handle', trommel: 'drum',
+  tiger: 'tiger', tomate: 'tomato', traktor: 'tractor', tasse: 'hot-beverage', trommel: 'drum',
   uhr: 'alarm-clock', uhu: 'owl', unterhose: 'briefs',
   vogel: 'bird', vulkan: 'volcano', vase: 'amphora',
   wal: 'whale', wolf: 'wolf', wolke: 'cloud', wurm: 'worm',
