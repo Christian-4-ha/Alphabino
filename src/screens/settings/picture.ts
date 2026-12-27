@@ -62,7 +62,6 @@ function showPicture(page: Page, first: LetterPicture): void {
     texts: { record: 'Wort aufnehmen', remove: 'Aufnahme löschen' },
     // Exactly what the child gets to hear.
     listen: () => nav.speaker.picture({ id, letter, word, src: '' }),
-    needsRecording: false,
     onChanged: () => void state.save(recordingProblem, read),
   });
   const voice = el('p', { className: 'card__hint' });

@@ -24,6 +24,7 @@ function guarded(speaker: Speaker, hasLeft: () => boolean): Speaker {
     letter: unlessLeft((letter) => speaker.letter(letter)),
     picture: unlessLeft((picture) => speaker.picture(picture)),
     recording: async (mediaId) => hasLeft() || speaker.recording(mediaId),
+    bundledSound: async (letter) => hasLeft() || speaker.bundledSound(letter),
     say: unlessLeft((text) => speaker.say(text)),
     stop: () => { if (!hasLeft()) speaker.stop(); },
     hasGermanVoice: () => speaker.hasGermanVoice(),

@@ -10,7 +10,7 @@ import { lettersScreen } from './letters';
 import { ownPictureScreen } from './own-picture-form';
 import { settingsPage } from './page';
 import type { Page } from './page';
-import { backButton, card, entry, note, textButton, thumb } from './parts';
+import { backButton, card, entry, hint, note, textButton, thumb } from './parts';
 import { pictureScreen } from './picture';
 import { recordingControls } from './recording-controls';
 import { keepStored } from './stored-state';
@@ -28,7 +28,7 @@ export const letterScreen = (letter: Letter): Screen => settingsPage('letters', 
   );
 });
 
-/** What to say, for the letter of the page. */
+/** What to say when recording. */
 function instruction(letter: Letter): string {
   const { sound, name, example } = getContent('de').sounds[letter];
   const like = example ? ` wie in ${example}` : '';
@@ -46,21 +46,30 @@ function showLetter(page: Page, first: LetterSettings): void {
     key: `letter:${letter}`,
     title: `Laut von ${letter}`,
     instruction: instruction(letter),
-    texts: { record: 'Aufnehmen', remove: 'Löschen' },
+    texts: { record: 'Selbst aufnehmen', remove: 'Löschen' },
     listen: async (mediaId) => {
       problem.textContent = '';
-      if (mediaId === null || await nav.speaker.recording(mediaId)) return;
-      problem.textContent = 'Diese Aufnahme lässt sich nicht abspielen. Bitte nimm sie neu auf.';
+      if (mediaId === null) {
+        if (!await nav.speaker.bundledSound(letter)) problem.textContent = 'Dieser Laut lässt sich gerade nicht abspielen.';
+      } else if (!await nav.speaker.recording(mediaId)) {
+        problem.textContent = 'Diese Aufnahme lässt sich nicht abspielen. Bitte nimm sie neu auf.';
+      }
     },
-    needsRecording: true,
     onChanged: () => void state.save(problem, () => readLetter(letter)),
   });
-  const state = keepStored(first, () => readLetter(letter), ({ sound }) => controls.show(sound));
-  controls.show(first.sound);
+  const source = el('p', {});
+  function show({ sound }: LetterSettings): void {
+    source.textContent = sound === null
+      ? 'Zu hören ist der mitgelieferte Laut. Wenn du magst, nimm ihn mit deiner Stimme auf.'
+      : 'Zu hören ist deine Aufnahme. Wenn du sie löschst, kommt wieder der mitgelieferte Laut.';
+    controls.show(sound);
+  }
+  const state = keepStored(first, () => readLetter(letter), show);
+  show(first);
 
   content.append(
     el('header', { className: 'page-head' }, el('h2', {}, `Buchstabe ${letter}`)),
-    card('sound-title', 'Laut', [], el('p', {}, instruction(letter)), controls.element, problem),
+    card('sound-title', 'Laut', [], source, controls.element, problem, hint(`Zum Aufnehmen: ${instruction(letter)}`)),
     card('pictures-title', 'Bilder',
       [],
       el('ul', { className: 'entries', role: 'list' }, ...first.pictures.map((picture) => entry(

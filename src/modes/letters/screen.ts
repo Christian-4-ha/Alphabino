@@ -1,3 +1,4 @@
+import { letterSounds } from '../../audio/letter-sounds';
 import { getContent } from '../../content';
 import { toggled } from '../../learning/case-mode';
 import { el } from '../../screens/dom';
@@ -57,6 +58,7 @@ export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
       if (left) return;
       leave = play(root, nav, game, images, child);
       // After the images of the first task, which come first that way.
+      letterSounds.loadAhead();
       void loadAhead(Object.values(library.standards), images, () => left);
     },
     (error: unknown) => {

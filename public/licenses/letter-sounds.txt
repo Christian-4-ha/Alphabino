@@ -1,0 +1,14 @@
+Sounds of the letters in public/sounds/de
+
+The sounds were made for Alphabino with synthetic speech, not recorded.
+
+Voice: "Thorsten" (de-thorsten-low), trained on the Thorsten-Voice dataset by
+Thorsten Müller, https://github.com/thorstenMueller/Thorsten-Voice
+The dataset is dedicated to the public domain under CC0 1.0 Universal,
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Speech synthesis: Piper, https://github.com/OHF-Voice/piper1-gpl
+
+Each sound was cut out of a spoken syllable; sounds that can be held were
+lengthened. scripts/make-letter-sounds.py in the source code of Alphabino
+shows every step. Neither the voice model nor Piper is part of the app.

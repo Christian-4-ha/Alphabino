@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, Route } from '@playwright/test';
-import { addNotch, child, expectFits, expectTapSize, fakeVoice, sizes, speechLog, store } from './helpers';
+import { addNotch, child, expectFits, expectTapSize, fakeSounds, fakeVoice, lettersOf, sizes, speechLog, store } from './helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
 
@@ -14,9 +14,15 @@ const next = (page: Page) => button(page, 'Nächster Buchstabe');
 
 const wordsOf = (page: Page) => picks(page).evaluateAll((all) => all.map((node) => node.getAttribute('aria-label')!));
 
-/** What was really said, without cancelling and unlocking. */
-const said = async (page: Page) =>
-  (await speechLog(page)).filter((line) => line.startsWith('say ')).map((line) => line.slice(4));
+/** What was really to be heard, without cancelling and unlocking: words as they are, bundled sounds like "sound W". */
+async function said(page: Page): Promise<string[]> {
+  const heard: string[] = [];
+  for (const line of await speechLog(page)) {
+    if (line.startsWith('say ')) heard.push(line.slice(4));
+    if (line.startsWith('play ')) heard.push(`sound ${await lettersOf(page, line.slice(5))}`);
+  }
+  return heard;
+}
 
 /** The last things said are `words`. Speech begins a moment after the tap, because a recording is looked for first. */
 const expectSaid = (page: Page, words: string[]) =>
@@ -114,6 +120,7 @@ const settled = (page: Page) => page.waitForTimeout(1300);
 
 test.beforeEach(async ({ page }) => {
   await fakeVoice(page);
+  await fakeSounds(page);
   // Always the same tasks.
   await page.addInitScript(() => {
     let seed = 7;
@@ -234,13 +241,30 @@ test('the left speaker says the letter, before and after the solution', async ({
   await openLetters(page, ['W'], { caseMode: 'lower' });
   await expect(letterCard(page)).toHaveAccessibleName('Buchstabe w');
   await button(page, 'Buchstaben anhören').tap();
-  await expectSaid(page, ['Buchstaben lernen', 'W']);
+  await expectSaid(page, ['Buchstaben lernen', 'sound W']);
   await letterCard(page).tap();
-  await expectSaid(page, ['W', 'W']);
+  await expectSaid(page, ['sound W', 'sound W']);
   await pick(page, 'Wal').tap();
   await expectSaid(page, ['Wal']);
   await button(page, 'Buchstaben anhören').tap();
-  await expectSaid(page, ['Wal', 'W']);
+  await expectSaid(page, ['Wal', 'sound W']);
+});
+
+test('a letter whose sound cannot be played is said by its name', async ({ page }) => {
+  await fakeSounds(page, { fail: true });
+  await openLetters(page, ['W']);
+  await button(page, 'Buchstaben anhören').tap();
+  await expectSaid(page, ['Buchstaben lernen', 'sound W', 'W']);
+});
+
+test('the sounds are there before they are needed, and are not fetched again', async ({ page }) => {
+  const fetched: string[] = [];
+  page.on('request', (request) => { if (request.url().includes('/sounds/')) fetched.push(request.url()); });
+  await openLetters(page, ['W']);
+  await expect.poll(() => new Set(fetched).size).toBe(26);
+  await button(page, 'Buchstaben anhören').tap();
+  await expectSaid(page, ['sound W']);
+  expect(fetched).toHaveLength(26);
 });
 
 test.describe('the switches for capital and small letters', () => {
@@ -379,7 +403,7 @@ test.describe('naming the pictures', () => {
     },
     'the other speaker': async (page: Page) => {
       await button(page, 'Buchstaben anhören').tap();
-      return ['W'];
+      return ['sound W'];
     },
     'the way to the menu': async (page: Page) => {
       await button(page, 'Zum Menü').tap();

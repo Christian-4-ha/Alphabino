@@ -2,6 +2,7 @@ import type { Letter, Picture } from '../content';
 import { getMediaUrl, getRecording } from '../storage/media';
 import type { RecordingKey } from '../storage/media';
 import { getSettings } from '../storage/settings';
+import { letterSounds } from './letter-sounds';
 
 /**
  * Says letters, words and other texts. A new call stops the previous one. The promises
@@ -9,10 +10,13 @@ import { getSettings } from '../storage/settings';
  * never reject.
  */
 export interface Speaker {
+  /** As set by the parents: its sound, recorded or else bundled, or its name. Without any sound it is the name as well. */
   letter(letter: Letter): Promise<void>;
   picture(picture: Picture): Promise<void>;
   /** Only what is recorded, never the device voice. False if it could not be played. */
   recording(mediaId: string): Promise<boolean>;
+  /** The sound that comes with the app, whatever is recorded or set. False if it could not be played. */
+  bundledSound(letter: Letter): Promise<boolean>;
   /** Free text, always with the device voice. Starts at once, so that it still belongs to the tap. */
   say(text: string): Promise<void>;
   stop(): void;
@@ -34,11 +38,13 @@ export interface SpeakerDeps {
   getSettings: typeof getSettings;
   getRecording: typeof getRecording;
   getMediaUrl: typeof getMediaUrl;
+  /** Address of the bundled sound. */
+  getLetterSound(letter: Letter): Promise<string>;
 }
 
 const LANG = 'de-DE';
 const VOICE_LIMIT_MS = 5_000;
-/** Recordings may be up to 10 s long. */
+/** Recordings may be up to 10 s long; bundled sounds are played in the same way. */
 const RECORDING_LIMIT_MS = 12_000;
 /** A recording that has not begun by then is taken for broken. */
 const START_LIMIT_MS = 2_000;
@@ -94,6 +100,7 @@ function browserDeps(): SpeakerDeps {
     getSettings,
     getRecording,
     getMediaUrl,
+    getLetterSound: letterSounds.urlOf,
   };
 }
 
@@ -155,15 +162,16 @@ export function createSpeaker(deps: SpeakerDeps = browserDeps()): Speaker {
     return turn.signal;
   }
 
-  function play(text: string, findRecording: () => Promise<string | null>): Promise<void> {
-    const signal = nextTurn();
-    return (async () => {
-      const url = await waitFor<string | null>(signal, LOOKUP_LIMIT_MS, () => null, (settle) => {
-        findRecording().then(settle, () => settle(null));
-      }, null);
-      const failed = url ? await playFails(signal, url) : true;
-      if (failed) await speak(signal, text);
-    })();
+  /** What `find` finds, or null if it fails or takes too long. Undefined once the turn has ended. */
+  const lookUp = <T>(signal: AbortSignal, find: () => Promise<T | null>): Promise<T | null | undefined> =>
+    waitFor<T | null>(signal, LOOKUP_LIMIT_MS, () => null, (settle) => {
+      find().then(settle, () => settle(null));
+    }, null);
+
+  /** False if there was nothing that could be played. */
+  async function playFound(signal: AbortSignal, find: () => Promise<string | null>): Promise<boolean> {
+    const url = await lookUp(signal, find);
+    return signal.aborted || (!!url && !await playFails(signal, url));
   }
 
   async function recordingUrl(key: RecordingKey): Promise<string | null> {
@@ -172,18 +180,23 @@ export function createSpeaker(deps: SpeakerDeps = browserDeps()): Speaker {
   }
 
   return {
-    letter: (letter) => play(letter, async () => {
-      const { letterAudio } = await deps.getSettings();
-      return letterAudio === 'sound' ? recordingUrl(`letter:${letter}`) : null;
-    }),
-    picture: (picture) => play(picture.word, () => recordingUrl(`picture:${picture.id}`)),
-    recording: async (mediaId) => {
+    async letter(letter) {
       const signal = nextTurn();
-      const url = await waitFor<string | null>(signal, LOOKUP_LIMIT_MS, () => null, (settle) => {
-        deps.getMediaUrl(mediaId).then(settle, () => settle(null));
-      }, null);
-      return signal.aborted || (url !== null && url !== undefined && !await playFails(signal, url));
+      const own = await lookUp(signal, async () => {
+        const { letterAudio } = await deps.getSettings();
+        return letterAudio === 'name' ? { isName: true, url: null } : { isName: false, url: await recordingUrl(`letter:${letter}`) };
+      });
+      // Settings that cannot be read are taken for the usual ones.
+      const sources = own?.isName ? [] : [async () => own?.url ?? null, () => deps.getLetterSound(letter)];
+      for (const find of sources) if (await playFound(signal, find)) return;
+      await speak(signal, letter);
     },
+    async picture(picture) {
+      const signal = nextTurn();
+      if (!await playFound(signal, () => recordingUrl(`picture:${picture.id}`))) await speak(signal, picture.word);
+    },
+    recording: (mediaId) => playFound(nextTurn(), () => deps.getMediaUrl(mediaId)),
+    bundledSound: (letter) => playFound(nextTurn(), () => deps.getLetterSound(letter)),
     say: (text) => speak(nextTurn(), text),
     stop,
     hasGermanVoice: () => voice() !== undefined,

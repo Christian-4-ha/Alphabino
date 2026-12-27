@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { build } from 'vite';
-import { expectFits, openSettings, sizes } from './helpers';
+import { child, expectFits, lettersOf, openSettings, sizes, store } from './helpers';
 import { button, openSection } from './settings-helpers';
 import { serve } from './static-server';
 import type { StaticServer } from './static-server';
@@ -61,7 +61,7 @@ test('everything that was built is stored for offline use', async ({ page, serve
   const built = await builtFiles();
   expect(await storedFiles(page)).toEqual(built.filter((file) => !isOnlyOnline(file)));
   // The comparison would also succeed without them.
-  for (const part of ['index.html', 'manifest.webmanifest', 'pictures/wal.svg', 'licenses/andika.txt', 'icons/apple-touch-icon.png']) {
+  for (const part of ['index.html', 'manifest.webmanifest', 'pictures/wal.svg', 'licenses/andika.txt', 'sounds/de/s.mp3', 'icons/apple-touch-icon.png']) {
     expect(built).toContain(part);
   }
   // Only what German needs.
@@ -120,6 +120,33 @@ test('works without a network after the first visit', async ({ page, server }) =
   await button(page, 'Lizenz der Schrift').tap();
   await expect(page.getByText(/SIL OPEN FONT LICENSE/)).toBeVisible();
   expect(await loadedFonts(page)).toEqual(['400', '700']);
+});
+
+test('the sounds of the letters are played without a network', async ({ page, server, browserName }) => {
+  await page.addInitScript(() => {
+    const seen = { sources: [] as string[], over: 0 };
+    Object.assign(window, { seen });
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.startsWith('blob:')) {
+        seen.sources.push(this.src);
+        this.addEventListener('ended', () => { seen.over++; }, { once: true });
+      }
+      return play.call(this);
+    };
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { seen: { sources: string[]; over: number } }).seen);
+  await openFirstTime(page, server.url);
+  await store(page, [{ store: 'profiles', value: child('Willi', { active: ['S'] }) }]);
+  await server.stop();
+  await page.reload();
+  await button(page, 'Willi').tap();
+  await button(page, 'Buchstaben lernen').tap();
+  await button(page, 'Buchstaben anhören').tap();
+  await expect.poll(async () => (await seen()).sources.length).toBe(1);
+  expect(await lettersOf(page, (await seen()).sources[0])).toBe('S');
+  // To the end, where the browser is sure to know the format; WebKit on Linux may lack it.
+  if (browserName === 'chromium') await expect.poll(async () => (await seen()).over).toBe(1);
 });
 
 test.describe('a new version', () => {

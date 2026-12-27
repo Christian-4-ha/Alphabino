@@ -46,10 +46,22 @@ describe('German content', () => {
 
   it('knows sound and name of every letter', () => {
     expect(Object.keys(content.sounds)).toEqual(alphabet);
-    expect(content.sounds.M).toEqual({ sound: 'mmm', name: 'Em' });
+    expect(content.sounds.M).toEqual({ sound: 'mmm', name: 'Em', src: 'sounds/de/m.mp3' });
     for (const [letter, { sound, example }] of Object.entries(content.sounds)) {
       expect(sound, letter).toMatch(/^[a-z]{1,3}$/);
       if (example) expect(content.pictures.some((p) => p.letter === letter && p.word === example), letter).toBe(true);
+    }
+  });
+
+  it('ships one short sound per letter, and no other', () => {
+    const files = content.letters.map((letter) => content.sounds[letter].src);
+    expect(files).toEqual(content.letters.map((letter) => `sounds/de/${letter.toLowerCase()}.mp3`));
+    expect(readdirSync(publicFile('sounds/de')).map((file) => `sounds/de/${file}`).sort()).toEqual(files);
+    for (const file of files) {
+      const bytes = readFileSync(publicFile(file));
+      // The start of an MP3 file: a tag or the first frame.
+      expect(bytes.subarray(0, 3).toString('latin1') === 'ID3' || (bytes[0] === 0xff && bytes[1] >= 0xe0), file).toBe(true);
+      expect(bytes.length, file).toBeLessThan(40_000);
     }
   });
 
@@ -100,5 +112,10 @@ describe('licences', () => {
     expect(noto).toContain('TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION');
     const andika = readFileSync(publicFile('licenses/andika.txt'), 'utf8');
     expect(andika).toContain('SIL OPEN FONT LICENSE Version 1.1');
+  });
+
+  it('says where the sounds of the letters come from', () => {
+    const sounds = readFileSync(publicFile('licenses/letter-sounds.txt'), 'utf8');
+    for (const part of ['Thorsten', 'CC0', 'https://github.com/thorstenMueller/Thorsten-Voice', 'Piper']) expect(sounds).toContain(part);
   });
 });

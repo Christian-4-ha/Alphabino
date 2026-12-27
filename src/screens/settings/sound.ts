@@ -39,7 +39,7 @@ function letterAudio(first: Settings): HTMLElement {
   return card('letter-audio-title', 'So klingen die Buchstaben', [],
     group('letter-audio-title', 'sound-choices', ...choices.map(({ name, explanation }, i) => el('label', { className: 'case-mode sound-choice' },
       radios[i], el('b', {}, name), el('span', { id: `letter-audio-${i}` }, explanation), icon('check')))),
-    hint('Fehlt die Aufnahme eines Lauts, spricht das Gerät den Namen des Buchstabens.'),
+    hint('Die Laute sind schon dabei. Unter „Buchstaben“ kannst du sie anhören und selbst aufnehmen. Den Namen spricht immer die Stimme des Geräts.'),
     problem);
 }
 
@@ -64,7 +64,7 @@ function voice({ nav, leaving }: Page): HTMLElement {
   document.addEventListener('visibilitychange', look, { signal: leaving });
 
   return card('voice-title', 'Stimme des Geräts', [],
-    el('p', { className: 'card__hint' }, 'Sie spricht alle Wörter, für die es keine eigene Aufnahme gibt.'),
+    el('p', { className: 'card__hint' }, 'Sie spricht die Buchstabennamen und alle Wörter, für die es keine eigene Aufnahme gibt.'),
     status, help,
     el('div', { className: 'button-row' },
       textButton('speaker', 'Stimme ausprobieren', () => void nav.speaker.say('Hallo! Affe, Banane.'))));

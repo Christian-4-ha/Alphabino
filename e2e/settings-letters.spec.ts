@@ -52,8 +52,8 @@ test.describe('overview', () => {
     await openSection(page, 'Buchstaben');
     const tiles = page.getByRole('list', { name: 'Buchstaben' }).getByRole('button');
     await expect(tiles).toHaveCount(26);
-    await expect(page.getByText('0 von 26 Lauten aufgenommen')).toBeVisible();
-    await expect(tiles.nth(22)).toHaveAccessibleName('W: Wal, Laut fehlt noch');
+    await expect(page.getByText('Alle Laute sind schon dabei')).toBeVisible();
+    await expect(tiles.nth(22)).toHaveAccessibleName('W: Wal, mitgelieferter Laut');
     await expect(tiles.nth(22).locator('img')).toHaveAttribute('src', 'pictures/wal.svg');
   });
 
@@ -79,7 +79,7 @@ test.describe('own pictures', () => {
     await expect(page.getByRole('listitem').filter({ hasText: 'Standardbild' })).toHaveCount(1);
     expect(await ownPictures(page)).toMatchObject([{ letter: 'W', word: 'Willi' }]);
     await button(page, 'Alle Buchstaben').tap();
-    await expect(page.getByRole('button', { name: 'W: Willi, Laut fehlt noch' }).locator('img')).toHaveAttribute('src', /^blob:/);
+    await expect(page.getByRole('button', { name: 'W: Willi, mitgelieferter Laut' }).locator('img')).toHaveAttribute('src', /^blob:/);
     await play(page);
     await expect(pick(page, 'Willi').locator('img')).toHaveAttribute('src', /^blob:/);
   });

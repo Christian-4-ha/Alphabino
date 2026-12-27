@@ -14,12 +14,14 @@ export interface BuiltInPicture extends Picture {
   src: string;
 }
 
-/** How a letter sounds at the beginning of its words, written for parents who record it. */
+/** How a letter sounds at the beginning of its words: written for parents who record it, and as a file. */
 export interface LetterSound {
   sound: string;
   name: string;
   /** One of the words, where the sound may surprise. */
   example?: string;
+  /** Path relative to the app's base URL. */
+  src: string;
 }
 
 export interface Content {

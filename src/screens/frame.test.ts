@@ -24,6 +24,7 @@ beforeEach(() => {
     letter: async () => {},
     picture: async () => {},
     recording: async () => true,
+    bundledSound: async () => true,
     say: vi.fn((text: string) => {
       log.push(`say ${text}`);
       return new Promise<void>(() => {});
@@ -86,6 +87,7 @@ describe('startFrame', () => {
       letter: async () => { calls.push('letter'); },
       picture: async () => { calls.push('picture'); },
       recording: async () => calls.push('recording') > 0,
+      bundledSound: async () => calls.push('bundled') > 0,
       say: async () => { calls.push('say'); },
       stop: () => { calls.push('stop'); },
       hasGermanVoice: () => true,
@@ -97,18 +99,19 @@ describe('startFrame', () => {
       await nav.speaker.letter('W');
       await nav.speaker.picture(wal);
       await nav.speaker.recording('m1');
+      await nav.speaker.bundledSound('W');
       await nav.speaker.say('Hallo');
       nav.speaker.stop();
     };
     startFrame(host, speaker, screen('a'));
     await useAll(navs.a);
-    expect(calls).toEqual(['letter', 'picture', 'recording', 'say', 'stop']);
+    expect(calls).toEqual(['letter', 'picture', 'recording', 'bundled', 'say', 'stop']);
     expect(navs.a.speaker.hasGermanVoice()).toBe(true);
     navs.a.go(screen('b'));
     await useAll(navs.a);
     expect(calls).toEqual([]);
     await useAll(navs.b);
-    expect(calls).toHaveLength(5);
+    expect(calls).toHaveLength(6);
   });
 
   it('moves the focus to the new screen, unless that screen has set it itself', () => {

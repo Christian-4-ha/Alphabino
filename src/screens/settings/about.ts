@@ -6,19 +6,22 @@ import { backButton, card, textButton } from './parts';
 const licences = [
   { title: 'Lizenz der Bilder', file: 'noto-emoji.txt' },
   { title: 'Lizenz der Schrift', file: 'andika.txt' },
+  { title: 'Herkunft der Laute', file: 'letter-sounds.txt' },
 ];
 
 export const aboutScreen: Screen = settingsPage('about', ({ content, nav }) => {
   content.append(
     el('header', { className: 'page-head' }, el('h2', {}, 'Über die App')),
     card('what-title', 'Alphabino', [],
-      el('p', {}, 'Mit Alphabino lernen Kinder Buchstaben, bevor sie lesen können: Sie sehen und hören einen Buchstaben und suchen '
+      el('p', {}, 'Mit Alphabino lernen Kinder Buchstaben, bevor sie lesen können: Sie sehen einen Buchstaben, hören auf Wunsch seinen Laut und suchen '
         + 'das Bild, das damit anfängt. Was noch schwerfällt, kommt öfter dran.')),
     card('privacy-title', 'Deine Daten', [],
       el('p', {}, 'Fotos, Aufnahmen, Namen und Lernstände bleiben auf diesem Gerät. Alphabino schickt nichts davon ins Internet.')),
-    card('licences-title', 'Bilder und Schrift', [],
+    card('licences-title', 'Bilder, Schrift und Laute', [],
       el('p', {}, 'Die meisten Bilder sind Noto Emoji von Google (Apache License 2.0). Die Schrift heißt Andika, ist von SIL '
         + 'International und für Leseanfänger gemacht (SIL Open Font License).'),
+      el('p', {}, 'Die mitgelieferten Laute sind künstlich erzeugt: mit der freien Stimme „Thorsten“ von Thorsten Müller (CC0) und '
+        + 'der Sprachsynthese Piper.'),
       el('div', { className: 'button-row' },
         ...licences.map(({ title, file }) => textButton('info', title, () => nav.go(licenceScreen(title, file)))))),
   );

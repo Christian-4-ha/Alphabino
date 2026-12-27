@@ -59,7 +59,7 @@ const otherNames: Record<string, string[]> = {
   zebra: ['Pferd'], zug: ['Lok', 'Eisenbahn', 'Bahn', 'Dampflok'], zwiebel: ['Knoblauch'],
 };
 
-const sounds: Record<Letter, LetterSound> = {
+const sounds: Record<Letter, Omit<LetterSound, 'src'>> = {
   A: { sound: 'aaa', name: 'A' },
   B: { sound: 'b', name: 'Be' },
   C: { sound: 'k', name: 'Ce', example: 'Clown' },
@@ -89,6 +89,7 @@ const sounds: Record<Letter, LetterSound> = {
 };
 
 const letters = Object.keys(words) as Letter[];
+const withFile = (letter: Letter): LetterSound => ({ ...sounds[letter], src: `sounds/de/${letter.toLowerCase()}.mp3` });
 
 const pictures: BuiltInPicture[] = letters.flatMap((letter) =>
   words[letter].map(([word, file]) => ({ id: `de:${file}`, letter, word, src: `pictures/${file}.svg` })),
@@ -100,6 +101,6 @@ export const de: Content = {
   pictures,
   soundGroups: [['F', 'V', 'W'], ['C', 'K', 'Q'], ['J', 'Y']],
   otherNames: Object.fromEntries(Object.entries(otherNames).map(([file, names]) => [`de:${file}`, names])),
-  sounds,
+  sounds: Object.fromEntries(letters.map((letter) => [letter, withFile(letter)])) as Record<Letter, LetterSound>,
   introOrder: [...'MALOSIETNRUDHBGKFWPZJVCQYX'] as Letter[],
 };

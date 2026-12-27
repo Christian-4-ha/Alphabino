@@ -43,6 +43,8 @@ class FakeAudio {
 let synth: FakeSynth;
 let audio: FakeAudio;
 let recordings: Record<string, string>;
+/** Without them the name of a letter is spoken, which most tests use. */
+let hasBundledSounds: boolean;
 
 function speaker(change: Partial<SpeakerDeps> = {}) {
   return createSpeaker({
@@ -52,6 +54,7 @@ function speaker(change: Partial<SpeakerDeps> = {}) {
     getSettings: async () => ({ letterAudio: 'sound', standards: {}, hidden: [] }),
     getRecording: async (key) => recordings[key] ?? null,
     getMediaUrl: async (id) => `blob:${id}`,
+    getLetterSound: async (letter) => (hasBundledSounds ? `blob:sound-${letter}` : Promise.reject(new Error('gone'))),
     ...change,
   });
 }
@@ -70,6 +73,7 @@ beforeEach(() => {
   synth = new FakeSynth();
   audio = new FakeAudio();
   recordings = {};
+  hasBundledSounds = false;
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -97,18 +101,68 @@ describe('what is played', () => {
     expect(call.done).toBe(true);
   });
 
-  it('plays the recorded sound of a letter, or says its name', async () => {
+  it('plays the recorded sound of a letter, or else the bundled one', async () => {
+    hasBundledSounds = true;
     recordings['letter:A'] = 'm1';
     const s = speaker();
     void s.letter('A');
     await flush();
     expect(audio.src).toBe('blob:m1');
-    void s.letter('B');
+    const call = watch(s.letter('B'));
     await flush();
-    expect(synth.spoken.map((u) => u.text)).toEqual(['B']);
+    expect(audio.src).toBe('blob:sound-B');
+    audio.finish();
+    await flush();
+    expect(call.done).toBe(true);
+    expect(synth.speak).not.toHaveBeenCalled();
   });
 
-  it('ignores the recorded sound when set to letter names', async () => {
+  it('goes on to the bundled sound when the recording is broken, and only then to the name', async () => {
+    hasBundledSounds = true;
+    recordings['letter:S'] = 'm1';
+    const played: string[] = [];
+    audio.play.mockImplementation(async () => { played.push(audio.src); audio.fail(); });
+    const call = watch(speaker().letter('S'));
+    await flush();
+    expect(played).toEqual(['blob:m1', 'blob:sound-S']);
+    expect(synth.spoken.map((u) => u.text)).toEqual(['S']);
+    synth.spoken[0].onend?.();
+    await flush();
+    expect(call.done).toBe(true);
+  });
+
+  it('says the name when the bundled sound cannot be loaded', async () => {
+    void speaker({ getLetterSound: () => Promise.reject(new Error('offline')) }).letter('S');
+    await flush();
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(synth.spoken.map((u) => u.text)).toEqual(['S']);
+  });
+
+  it('does not wait for a bundled sound for ever', async () => {
+    void speaker({ getLetterSound: () => new Promise(() => {}) }).letter('S');
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(synth.speak).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(synth.spoken.map((u) => u.text)).toEqual(['S']);
+  });
+
+  it('starts no second sound after a stop between the two', async () => {
+    recordings['letter:S'] = 'm1';
+    let answer = (_: string) => {};
+    const s = speaker({ getLetterSound: () => new Promise((resolve) => { answer = resolve; }) });
+    audio.play.mockRejectedValueOnce(new Error('broken'));
+    const call = watch(s.letter('S'));
+    await flush();
+    s.stop();
+    answer('blob:sound-S');
+    await flush();
+    expect(call.done).toBe(true);
+    expect(audio.src).toBe('blob:m1');
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it('uses neither recorded nor bundled sound when set to letter names', async () => {
+    hasBundledSounds = true;
     recordings['letter:A'] = 'm1';
     void speaker({ getSettings: async () => ({ letterAudio: 'name', standards: {}, hidden: [] }) }).letter('A');
     await flush();
@@ -142,6 +196,23 @@ describe('a recording by its id', () => {
     await flush();
     s.stop();
     expect(await played).toBe(true);
+  });
+});
+
+describe('the bundled sound of a letter', () => {
+  it('is played whatever is recorded and set, and true at its end', async () => {
+    hasBundledSounds = true;
+    recordings['letter:M'] = 'm1';
+    const played = speaker({ getSettings: async () => ({ letterAudio: 'name', standards: {}, hidden: [] }) }).bundledSound('M');
+    await flush();
+    expect(audio.src).toBe('blob:sound-M');
+    audio.finish();
+    expect(await played).toBe(true);
+  });
+
+  it('is false when it cannot be played, without a word of the device voice', async () => {
+    expect(await speaker({ getLetterSound: () => Promise.reject(new Error('offline')) }).bundledSound('M')).toBe(false);
+    expect(synth.speak).not.toHaveBeenCalled();
   });
 });
 
@@ -296,10 +367,16 @@ describe('nothing hangs', () => {
   it.each([
     ['fails', () => Promise.reject(new Error('database'))],
     ['never answers', () => new Promise<never>(() => {})],
-  ])('uses the device voice when a lookup %s', async (_, lookup) => {
-    void speaker({ getSettings: lookup, getRecording: lookup }).letter('A');
+  ])('does without the storage when a lookup %s', async (_, lookup) => {
+    hasBundledSounds = true;
+    const s = speaker({ getSettings: lookup, getRecording: lookup });
+    void s.picture(wal);
     await vi.advanceTimersByTimeAsync(2000);
-    expect(synth.spoken.map((u) => u.text)).toEqual(['A']);
+    expect(synth.spoken.map((u) => u.text)).toEqual(['Wal']);
+    void s.letter('A');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(audio.src).toBe('blob:sound-A');
+    expect(synth.speak).toHaveBeenCalledTimes(1);
   });
 });
 

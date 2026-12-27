@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
@@ -121,6 +122,36 @@ export async function fakeVoice(page: Page, ms = 50): Promise<void> {
       },
     });
   }, ms);
+}
+
+/** The letters whose bundled sound is behind the address; C and K, F and V, J and Y share theirs. */
+export async function lettersOf(page: Page, blobUrl: string): Promise<string> {
+  const bytes = await page.evaluate(async (url) => [...new Uint8Array(await (await fetch(url)).arrayBuffer())], blobUrl);
+  return [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+    .filter((letter) => Buffer.from(bytes).equals(readFileSync(new URL(`../public/sounds/de/${letter.toLowerCase()}.mp3`, import.meta.url)))).join('');
+}
+
+/**
+ * Replaces playing sounds from memory, which a browser without the codecs could
+ * not do; the addresses end up in `speechLog`. They take `ms`, or fail.
+ */
+export async function fakeSounds(page: Page, { ms = 50, fail = false } = {}): Promise<void> {
+  await page.addInitScript((options) => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (!this.src.startsWith('blob:')) return play.call(this);
+      (window as unknown as { speechLog: string[] }).speechLog.push(`play ${this.src}`);
+      if (options.fail) return Promise.reject(new DOMException('no codec', 'NotSupportedError'));
+      const { src } = this;
+      setTimeout(() => {
+        if (this.src !== src) return;
+        Object.defineProperty(this, 'ended', { configurable: true, get: () => true });
+        this.dispatchEvent(new Event('ended'));
+        Reflect.deleteProperty(this, 'ended');
+      }, options.ms);
+      return Promise.resolve();
+    };
+  }, { ms, fail });
 }
 
 export const speechLog = (page: Page): Promise<string[]> =>

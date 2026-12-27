@@ -18,16 +18,15 @@ export interface Recordable {
   title: string;
   instruction: string;
   texts: { record: string; remove: string };
+  /** What the child hears; `mediaId` is null as long as nothing is recorded. */
   listen(mediaId: string | null): Promise<void>;
-  /** There is nothing to listen to without a recording. */
-  needsRecording: boolean;
   /** Something was recorded or deleted. */
   onChanged(): void;
 }
 
 /** Buttons to listen, record and delete. */
 export function recordingControls(
-  page: Page, { key, title, instruction, texts, listen, needsRecording, onChanged }: Recordable,
+  page: Page, { key, title, instruction, texts, listen, onChanged }: Recordable,
 ): RecordingControls {
   let current: string | null = null;
 
@@ -58,7 +57,6 @@ export function recordingControls(
     element: el('div', { className: 'button-row' }, listenButton, recordButton, removeButton),
     show(mediaId) {
       current = mediaId;
-      listenButton.hidden = needsRecording && mediaId === null;
       recordButton.lastChild!.textContent = mediaId === null ? texts.record : 'Neu aufnehmen';
       removeButton.hidden = mediaId === null;
     },
