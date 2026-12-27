@@ -1,3 +1,5 @@
+import { toAudioType } from '../storage/media-type';
+
 export const RECORDING_LIMIT_MS = 10_000;
 /** Anything shorter is a slip of the finger. */
 const SHORTEST_MS = 300;
@@ -139,7 +141,7 @@ async function run(stream: MediaStream, Recorder: typeof MediaRecorder, signal: 
     if (duration < SHORTEST_MS) return fail('too-short');
     const blob = new Blob(parts);
     if (blob.size === 0) return fail('empty');
-    const mime = recorder.mimeType || mimeType || 'audio/mp4';
+    const mime = toAudioType(recorder.mimeType || mimeType || '');
     end(() => { blob.arrayBuffer().then((bytes) => settle.resolve({ bytes, mime }), () => settle.reject(new RecordingError('failed'))); });
   };
   // The device takes the microphone away, for example for a call.

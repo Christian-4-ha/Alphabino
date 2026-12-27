@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childrenText, dayText, momentText, picturesText, recordingsText, sizeText } from './backup-texts';
+import { childrenText, dayText, missingText, momentText, picturesText, recordingsText, sizeText } from './backup-texts';
 
 describe('texts about a backup', () => {
   it.each([
@@ -13,6 +13,12 @@ describe('texts about a backup', () => {
   it('count pictures and recordings', () => {
     expect([0, 1, 2].map(picturesText)).toEqual(['Keine eigenen Bilder', '1 eigenes Bild', '2 eigene Bilder']);
     expect([0, 1, 2].map(recordingsText)).toEqual(['Keine Aufnahmen', '1 Aufnahme', '2 Aufnahmen']);
+  });
+
+  it('say what is gone', () => {
+    expect(missingText(0)).toBe('');
+    expect(missingText(1)).toMatch(/^1 Foto oder Aufnahme fehlt /);
+    expect(missingText(3)).toMatch(/^3 Fotos oder Aufnahmen fehlen /);
   });
 
   it('give the size roughly', () => {

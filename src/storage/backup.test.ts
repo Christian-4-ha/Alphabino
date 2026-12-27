@@ -50,11 +50,15 @@ async function contentOfDatabase(): Promise<unknown> {
 }
 
 type Json = Record<string, any>;
+const exported = async (options?: Parameters<typeof exportBackup>[0]): Promise<Blob> => {
+  const result: any = await exportBackup(options);
+  return result.file ?? result;
+};
 const parse = async (file: Blob): Promise<Json> => JSON.parse(await file.text());
 const toFile = (content: unknown): Blob => new Blob([typeof content === 'string' ? content : JSON.stringify(content)]);
 /** A good backup in which `change` spoils something. */
 async function spoilt(change: (json: Json) => void): Promise<Blob> {
-  const json = await parse(await exportBackup());
+  const json = await parse(await exported());
   change(json);
   return toFile(json);
 }
@@ -63,12 +67,12 @@ beforeEach(async () => {
   await clearDatabase();
   await fill();
 });
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('export', () => {
   it('is a JSON file that says what it is', async () => {
     const createdAt = new Date('2026-12-27T13:05:00Z');
-    const file = await exportBackup({ createdAt });
+    const file = await exported({ createdAt });
     expect(file.type).toBe('application/json');
     expect(await parse(file)).toMatchObject({ app: 'alphabino', version: 1, createdAt: '2026-12-27T13:05:00.000Z' });
   });
@@ -80,14 +84,14 @@ describe('export', () => {
 
   it('tells how far it is', async () => {
     const seen: number[][] = [];
-    await exportBackup({ onProgress: (done, total) => seen.push([done, total]) });
+    await exported({ onProgress: (done, total) => seen.push([done, total]) });
     expect(seen).toEqual([[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]]);
   });
 
   it('ends when it is not wanted any more', async () => {
     const giveUp = new AbortController();
     const seen: number[] = [];
-    const work = exportBackup({ signal: giveUp.signal, onProgress: (done) => { seen.push(done); giveUp.abort(); } });
+    const work = exported({ signal: giveUp.signal, onProgress: (done) => { seen.push(done); giveUp.abort(); } });
     await expect(work).rejects.toThrow();
     expect(seen).toEqual([1]);
   });
@@ -95,7 +99,7 @@ describe('export', () => {
   it('is a picture of one moment, whatever is saved meanwhile', async () => {
     const before = await contentOfDatabase();
     let change: Promise<void> | undefined;
-    const file = await exportBackup({
+    const file = await exported({
       onProgress: () => { change ??= saveRecording('letter:M', { id: 'new', bytes: bytes(4), mime: 'audio/mp4' }); },
     });
     await change;
@@ -110,7 +114,7 @@ describe('export', () => {
       for (const id of ['face', 'photo', 'mmm']) await tx.objectStore('media').delete(id);
       return [];
     });
-    await importBackup(await exportBackup());
+    await importBackup(await exported());
     expect((await listProfiles()).map((p) => p.avatar)).toEqual(['fuchs', 'fuchs']);
     expect((await listOwnPictures()).map((p) => p.word)).toEqual(['Auto']);
     expect(await getRecording('letter:M')).toBeNull();
@@ -119,10 +123,54 @@ describe('export', () => {
   });
 });
 
+describe('an export', () => {
+  // 15 UTF-16 units that look like one character, and may count as one in a form.
+  const couple = '👩🏽‍❤️‍💋‍👨🏽';
+
+  it('with the longest names and words of the forms can be restored', async () => {
+    const [name, word] = [couple.repeat(24), couple.repeat(40)];
+    expect(couple.length).toBeGreaterThanOrEqual(15);
+    await saveProfile(child('a', { name }));
+    await saveOwnPicture({ id: 'own:auto', letter: 'A', word, image: { mediaId: 'car' } });
+    const before = await contentOfDatabase();
+    const file = await exported();
+    await clearDatabase();
+    await importBackup(file);
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['an endless name', () => saveProfile(child('a', { name: 'x'.repeat(100_000) }))],
+    ['an unknown letter', () => saveProfile(child('a', { active: ['Ä' as 'A'] }))],
+    ['a recording of another type', () => saveRecording('letter:M', { id: 'odd', bytes: bytes(1), mime: 'video/mp4' })],
+  ])('that could not be restored is refused at once: %s', async (_name, spoil) => {
+    await spoil();
+    const before = await contentOfDatabase();
+    await expect(exported()).rejects.toMatchObject({ reason: 'not-restorable' });
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  it('counts the photos and recordings that are gone, and leaves out what belongs to them', async () => {
+    expect(await exportBackup()).toMatchObject({ missing: 0 });
+    await changeWithMedia(async (tx) => {
+      for (const id of ['face', 'photo', 'mmm']) await tx.objectStore('media').delete(id);
+      return [];
+    });
+    const seen: number[][] = [];
+    const result: any = await exportBackup({ onProgress: (done, total) => seen.push([done, total]) });
+    expect(result.missing).toBe(3);
+    const json = await parse(result.file);
+    // The recorded word of the lost picture cannot be reached any more.
+    expect(json.recordings).toEqual([]);
+    expect(json.media.map((m: Json) => m.id)).toEqual(['car']);
+    expect(seen).toEqual([[1, 1]]);
+  });
+});
+
 describe('import', () => {
   it('brings back everything on a new device, bit by bit', async () => {
     const before = await contentOfDatabase();
-    const file = await exportBackup();
+    const file = await exported();
     await clearDatabase();
     await importBackup(file);
     expect(await contentOfDatabase()).toEqual(before);
@@ -133,7 +181,7 @@ describe('import', () => {
 
   it('replaces everything that was there', async () => {
     const before = await contentOfDatabase();
-    const file = await exportBackup();
+    const file = await exported();
     await clearDatabase();
     await saveProfile(child('other'));
     await saveProgress('other', 'letters', progress(1));
@@ -144,7 +192,7 @@ describe('import', () => {
 
   it('works with an empty backup', async () => {
     await clearDatabase();
-    const file = await exportBackup();
+    const file = await exported();
     await fill();
     await importBackup(file);
     expect(await listProfiles()).toEqual([]);
@@ -188,7 +236,7 @@ describe('import', () => {
         { photo: { id: `m${i}`, bytes: photo.slice().buffer, mime: 'image/jpeg' } });
     }
     const startedAt = performance.now();
-    const file = await exportBackup();
+    const file = await exported();
     await clearDatabase();
     await importBackup(file);
     expect(performance.now() - startedAt).toBeLessThan(15_000);
@@ -197,6 +245,34 @@ describe('import', () => {
     expect(Buffer.from(last!.bytes).equals(photo)).toBe(true);
     expect(await (await openDatabase()).count('media')).toBe(150);
   }, 60_000);
+});
+
+describe('other tabs', () => {
+  function watch(): string[] {
+    const heard: string[] = [];
+    vi.stubGlobal('BroadcastChannel', class {
+      constructor(readonly name: string) {}
+      postMessage(message: string) { heard.push(`${this.name}: ${message}`); }
+      close() {}
+    });
+    return heard;
+  }
+
+  it('hear of a restore when it is done, but not of a failed one', async () => {
+    const heard = watch();
+    const file = await exported();
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => { throw new DOMException('broken', 'UnknownError'); });
+    await expect(importBackup(file)).rejects.toThrow();
+    spy.mockRestore();
+    expect(heard).toEqual([]);
+    await importBackup(file);
+    expect(heard).toEqual(['alphabino: replaced']);
+  });
+
+  it('are not needed', async () => {
+    vi.stubGlobal('BroadcastChannel', undefined);
+    await importBackup(await exported());
+  });
 });
 
 describe('refused, with the old data untouched:', () => {
@@ -217,18 +293,50 @@ describe('refused, with the old data untouched:', () => {
   });
 
   it('a file that was cut off', async () => {
-    const text = await (await exportBackup()).text();
+    const text = await (await exported()).text();
     await expectRefused(toFile(text.slice(0, -100)), 'damaged');
     await expectRefused(toFile(text.slice(0, 60)), 'damaged');
   });
 
   it('a file the device cannot read', async () => {
-    const file = await exportBackup();
+    const file = await exported();
     vi.spyOn(Blob.prototype, 'text').mockRejectedValue(new DOMException('gone', 'NotReadableError'));
     await expectRefused(file, 'unreadable');
   });
 
-  const long = 'x'.repeat(500);
+  it.each<[string, () => void]>([
+    ['the text is read', () => { vi.spyOn(Blob.prototype, 'text').mockRejectedValue(new RangeError('Out of memory')); }],
+    ['it is taken apart', () => { vi.spyOn(JSON, 'parse').mockImplementation(() => { throw new RangeError('Out of memory'); }); }],
+    ['a photo is decoded', () => { vi.spyOn(globalThis, 'atob').mockImplementation(() => { throw new RangeError('Out of memory'); }); }],
+  ])('a good file is not called damaged if memory runs out while %s', async (_name, runOut) => {
+    const file = await exported();
+    const before = await contentOfDatabase();
+    runOut();
+    await expect(importBackup(file)).rejects.toMatchObject({ reason: 'failed' });
+    vi.restoreAllMocks();
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  it('no space, where the requests only say that they were aborted', async () => {
+    const file = await exported();
+    const before = await contentOfDatabase();
+    const put = IDBObjectStore.prototype.put;
+    let count = 0;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      const request = put.apply(this, args);
+      if (++count === 6) {
+        const { transaction } = this;
+        transaction.abort();
+        Object.defineProperty(transaction, 'error', { value: new DOMException('full', 'QuotaExceededError') });
+      }
+      return request;
+    });
+    await expect(importBackup(file)).rejects.toMatchObject({ reason: 'no-space' });
+    vi.restoreAllMocks();
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  const long = 'x'.repeat(100_000);
   const polluted = JSON.parse('{"__proto__":"de:affe"}') as Json;
   it.each<[string, (json: Json) => void]>([
     ['no version', (j) => { delete j.version; }],
@@ -289,7 +397,7 @@ describe('refused, with the old data untouched:', () => {
     ['no space', new DOMException('full', 'QuotaExceededError'), 'no-space'],
     ['another failure', new DOMException('broken', 'UnknownError'), 'failed'],
   ])('%s in the middle of writing', async (_name, error, reason) => {
-    const file = await exportBackup();
+    const file = await exported();
     const before = await contentOfDatabase();
     const put = IDBObjectStore.prototype.put;
     let count = 0;
@@ -304,7 +412,7 @@ describe('refused, with the old data untouched:', () => {
   });
 
   it('no space at the very end', async () => {
-    const file = await exportBackup();
+    const file = await exported();
     const before = await contentOfDatabase();
     const put = IDBObjectStore.prototype.put;
     vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
@@ -323,7 +431,7 @@ describe('refused, with the old data untouched:', () => {
   });
 
   it('no database at all', async () => {
-    const backup = await readBackup(await exportBackup());
+    const backup = await readBackup(await exported());
     vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => { throw new DOMException('closed', 'InvalidStateError'); });
     await expect(restoreBackup(backup)).rejects.toMatchObject({ reason: 'failed' });
   });

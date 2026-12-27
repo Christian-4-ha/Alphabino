@@ -7,6 +7,7 @@ import './modes/letters';
 import { startFrame } from './screens/frame';
 import { profilesScreen } from './screens/profiles';
 import { createRotateNotice } from './screens/rotate';
+import { listenToOtherTabs } from './storage/other-tabs';
 
 const speaker = createSpeaker();
 
@@ -17,6 +18,9 @@ for (const type of ['touchend', 'click']) {
 }
 // Without a touch listener iOS never shows the pressed state of buttons.
 document.addEventListener('touchstart', () => {}, { passive: true });
+
+// A game that goes on here would write old progress into restored data.
+listenToOtherTabs(() => location.reload());
 
 document.body.append(createRotateNotice());
 startFrame(document.querySelector<HTMLElement>('#app')!, speaker, profilesScreen);

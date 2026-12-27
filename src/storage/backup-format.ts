@@ -2,9 +2,11 @@ import { getContent } from '../content';
 import type { Letter } from '../content';
 import type { LetterState, Progress, Stage } from '../learning/progress';
 import type { CaseMode } from '../learning/task';
-import { fromBase64 } from './base64';
+import { Base64Error, fromBase64 } from './base64';
 import { isOwnPictureId } from './ids';
 import type { NewMedia, RecordingKey } from './media';
+import { isMediaType } from './media-type';
+import type { MediaKind } from './media-type';
 import type { OwnPicture } from './pictures';
 import type { Profile } from './profiles';
 import type { Settings } from './settings';
@@ -24,7 +26,10 @@ export interface Backup {
   media: NewMedia[];
 }
 
-export type BackupProblem = 'unreadable' | 'foreign' | 'damaged' | 'newer' | 'no-space' | 'failed';
+export type BackupProblem =
+  | 'unreadable' | 'foreign' | 'damaged' | 'newer' | 'no-space' | 'failed'
+  /** Something in the storage would be refused when it is restored. */
+  | 'not-restorable';
 
 export class BackupError extends Error {
   constructor(readonly reason: BackupProblem) {
@@ -32,8 +37,11 @@ export class BackupError extends Error {
   }
 }
 
-/** More than the forms allow, in case a later version of them is more generous. */
-const TEXT_LENGTH = 60;
+/**
+ * Only against abuse. The forms leave it to the browser to limit names and
+ * words, and 40 emoji can already be 600 UTF-16 units long.
+ */
+const TEXT_LENGTH = 2_000;
 const ID_LENGTH = 100;
 const { letters } = getContent('de');
 const caseModes = Object.keys({ upper: 1, lower: 1, both: 1, mixed: 1 } satisfies Record<CaseMode, 1>) as CaseMode[];
@@ -70,18 +78,23 @@ function byLetter<T>(value: unknown, read: (item: unknown) => T): Partial<Record
   return Object.fromEntries(Object.entries(fieldsOf(value)).map(([key, item]) => [letter(key), read(item)]));
 }
 
-type MediaKind = 'image' | 'audio';
+type MediaInfo = Omit<NewMedia, 'bytes'>;
+
+function mediaInfoOf(value: unknown): MediaInfo {
+  const { id: mediaId, mime } = fieldsOf(value);
+  if (typeof mime !== 'string' || !(isMediaType(mime, 'image') || isMediaType(mime, 'audio'))) damaged();
+  return { id: id(mediaId), mime };
+}
 
 function mediaOf(value: unknown): NewMedia {
-  const { id: mediaId, mime, data } = fieldsOf(value);
-  const type = text(mime, ID_LENGTH);
-  // The part after the semicolon names the codec of recordings. SVG could contain scripts.
-  if (!/^(image|audio)\/[a-z0-9.+-]+(;[ -~]*)?$/i.test(type) || /^image\/svg/i.test(type)) damaged();
+  const info = mediaInfoOf(value);
+  const { data } = fieldsOf(value);
   if (typeof data !== 'string') damaged();
   try {
-    return { id: id(mediaId), mime: type, bytes: fromBase64(data) };
-  } catch {
-    return damaged();
+    return { ...info, bytes: fromBase64(data) };
+  } catch (error) {
+    if (error instanceof Base64Error) damaged();
+    throw error;
   }
 }
 
@@ -117,12 +130,12 @@ function recordingKeyOf(value: unknown): RecordingKey {
   return oneOf(key, letters.map((l) => `letter:${l}` as const));
 }
 
-function contentOf(file: Fields): Backup {
-  const media = unique(listOf(file.media, mediaOf), (m) => m.id);
-  const kinds = new Map(media.map((m) => [m.id, m.mime.slice(0, 5).toLowerCase()]));
+/** Everything but the content of the `media`, which the rest refers to. */
+function metadataOf(file: Fields, media: MediaInfo[]): Omit<Backup, 'media'> {
+  const types = new Map(unique(media, (m) => m.id).map((m) => [m.id, m.mime]));
   const reference = (value: unknown, kind: MediaKind): string => {
     const mediaId = id(value);
-    return kinds.get(mediaId) === kind ? mediaId : damaged();
+    return isMediaType(types.get(mediaId) ?? '', kind) ? mediaId : damaged();
   };
   const photo = (value: unknown) => ({ mediaId: reference(fieldsOf(value).mediaId, 'image') });
 
@@ -159,12 +172,38 @@ function contentOf(file: Fields): Backup {
       const { key, mediaId } = fieldsOf(value);
       return { key: recordingKeyOf(key), mediaId: reference(mediaId, 'audio') };
     }), (r) => r.key),
-    media,
   };
 }
 
-/** Reads and checks a backup completely, without touching the storage. Rejects with a `BackupError`. */
+function contentOf(file: Fields): Backup {
+  const media = listOf(file.media, mediaOf);
+  return { ...metadataOf(file, media), media };
+}
+
+/** Rejects with `not-restorable` what `readBackup` would refuse: `metadata` is the JSON of a backup without its media. */
+export function requireRestorable(metadata: string, media: MediaInfo[]): void {
+  try {
+    metadataOf(fieldsOf(JSON.parse(metadata)), media.map(mediaInfoOf));
+  } catch (error) {
+    throw error instanceof BackupError ? new BackupError('not-restorable') : error;
+  }
+}
+
+/**
+ * Reads and checks a backup completely, without touching the storage. Rejects
+ * with a `BackupError`. Only what is wrong with the file itself counts as
+ * `damaged` or `foreign`: parents might throw it away.
+ */
 export async function readBackup(file: Blob): Promise<Backup> {
+  try {
+    return await read(file);
+  } catch (error) {
+    // For example too little memory.
+    throw error instanceof BackupError ? error : new BackupError('failed');
+  }
+}
+
+async function read(file: Blob): Promise<Backup> {
   let start: string;
   let whole: string;
   try {
@@ -173,13 +212,14 @@ export async function readBackup(file: Blob): Promise<Backup> {
     if (!start.trimStart().startsWith('{')) throw new BackupError('foreign');
     whole = await file.text();
   } catch (error) {
-    throw error instanceof BackupError ? error : new BackupError('unreadable');
+    throw error instanceof DOMException ? new BackupError('unreadable') : error;
   }
 
   let content: unknown;
   try {
     content = JSON.parse(whole);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
     throw new BackupError(/"app"\s*:\s*"alphabino"/.test(start) ? 'damaged' : 'foreign');
   }
   if (!isFields(content) || content.app !== APP) throw new BackupError('foreign');

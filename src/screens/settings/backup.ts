@@ -10,7 +10,7 @@ import type { IconName } from '../icons';
 import { profilesScreen } from '../profiles';
 import { pauseTaps } from '../tap-pause';
 import { answerInTime } from '../trouble';
-import { childrenText, dayText, momentText, picturesText, recordingsText, sizeText } from './backup-texts';
+import { childrenText, dayText, missingText, momentText, picturesText, recordingsText, sizeText } from './backup-texts';
 import { settingsPage } from './page';
 import type { Page } from './page';
 import { card, hint, note, textButton } from './parts';
@@ -27,8 +27,13 @@ const problems: Record<BackupProblem, string> = {
     + 'Schließe sie ganz und öffne sie neu, während das Gerät mit dem Internet verbunden ist.',
   unreadable: 'Die Datei lässt sich nicht öffnen. Liegt sie in iCloud Drive? Dann lade sie zuerst auf dieses Gerät.',
   'no-space': 'Auf diesem Gerät ist zu wenig Platz. Alles ist geblieben, wie es war. Schaffe etwas Platz und versuche es noch einmal.',
+  'not-restorable': 'Die Sicherung ist nicht möglich: Etwas in den Daten ließe sich später nicht wiederherstellen, zum Beispiel ein sehr '
+    + 'langer Name. Auf diesem Gerät ist noch alles da. Lösche Alphabino nicht.',
   failed: 'Das hat nicht geklappt. Alles ist geblieben, wie es war. Bitte noch einmal versuchen.',
 };
+/** The file itself may be fine, so parents should not throw it away. */
+const CHECK_FAILED = 'Die Datei ließ sich nicht prüfen. Sie kann trotzdem in Ordnung sein. '
+  + 'Schließe Alphabino ganz, öffne es neu und versuche es noch einmal.';
 const problemOf = (error: unknown): string => problems[error instanceof BackupError ? error.reason : 'failed'];
 
 /** Everything in one file, and back. */
@@ -67,6 +72,8 @@ function download(file: File): void {
 function saving({ leaving }: Page): HTMLElement {
   const lastTime = el('p', { className: 'backup-last' });
   const state = el('p', { className: 'backup-state', role: 'status' });
+  /** Stays while the file is there, whatever happens to it. */
+  const gone = el('p', { className: 'note', role: 'status' });
   const problem = note();
   const bar = progressBar();
   const start = textButton('backup', 'Sicherung erstellen', () => void create(), 'button button--main');
@@ -98,11 +105,14 @@ function saving({ leaving }: Page): HTMLElement {
     // Changes after this moment are not in it.
     const createdAt = new Date();
     try {
-      const content = await answerInTime(exportBackup({ createdAt, onProgress: bar.show, signal: leaving }), WORK_LIMIT_MS);
-      offer(new File([content], backupFileName(createdAt), { type: content.type }), createdAt);
-    } catch {
+      const { file, missing } = await answerInTime(exportBackup({ createdAt, onProgress: bar.show, signal: leaving }), WORK_LIMIT_MS);
+      offer(new File([file], backupFileName(createdAt), { type: file.type }), createdAt);
+      gone.textContent = missingText(missing);
+    } catch (error) {
       show('start');
-      problem.textContent = 'Die Sicherung ließ sich nicht erstellen. Bitte noch einmal versuchen.';
+      problem.textContent = error instanceof BackupError
+        ? problemOf(error)
+        : 'Die Sicherung ließ sich nicht erstellen. Bitte noch einmal versuchen.';
       start.focus();
     }
   }
@@ -150,7 +160,7 @@ function saving({ leaving }: Page): HTMLElement {
     el('p', {}, 'Wenn du Alphabino vom Gerät löschst, ist alles weg: Kinder, Lernstände, Fotos und Aufnahmen. '
       + 'Eine Sicherung bewahrt alles in einer Datei auf.'),
     lastTime,
-    state, bar.element,
+    state, bar.element, gone,
     buttons,
     problem,
     hint('Lege die Datei in „Dateien“ oder iCloud Drive ab. Zum Umziehen schickst du sie per AirDrop an das andere iPad oder iPhone.'),
@@ -176,7 +186,7 @@ function restoring(page: Page): HTMLElement {
     try {
       backup = await readBackup(file);
     } catch (error) {
-      message = problemOf(error);
+      message = error instanceof BackupError && error.reason === 'failed' ? CHECK_FAILED : problemOf(error);
     }
     if (page.leaving.aborted) return;
     setBusy(false);

@@ -1,3 +1,5 @@
+export class Base64Error extends Error {}
+
 /** Divisible by three and by four, so that portions of bytes and of text both end where a group ends. */
 const PORTION = 24_576;
 const INNER = /^[A-Za-z0-9+/]*$/;
@@ -13,16 +15,16 @@ export function toBase64(bytes: ArrayBuffer): string[] {
   return portions;
 }
 
-/** Throws if `text` is not complete and correct Base64. */
+/** Throws a `Base64Error` if `text` is not complete and correct Base64. */
 export function fromBase64(text: string): ArrayBuffer {
-  if (text.length % 4 !== 0) throw new Error('Incomplete Base64');
+  if (text.length % 4 !== 0) throw new Base64Error('Incomplete Base64');
   const padding = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
   const bytes = new Uint8Array((text.length / 4) * 3 - padding);
   let end = 0;
   for (let at = 0; at < text.length; at += PORTION) {
     const portion = text.slice(at, at + PORTION);
     // `atob` alone would overlook spaces and an end in the middle.
-    if (!(at + PORTION < text.length ? INNER : LAST).test(portion)) throw new Error('Not Base64');
+    if (!(at + PORTION < text.length ? INNER : LAST).test(portion)) throw new Base64Error('Not Base64');
     const decoded = atob(portion);
     for (let i = 0; i < decoded.length; i++) bytes[end++] = decoded.charCodeAt(i);
   }

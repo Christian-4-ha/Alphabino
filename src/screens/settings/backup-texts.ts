@@ -19,6 +19,10 @@ const counted = (count: number, none: string, one: string, many: string): string
 export const picturesText = (count: number): string => counted(count, 'Keine eigenen Bilder', 'eigenes Bild', 'eigene Bilder');
 export const recordingsText = (count: number): string => counted(count, 'Keine Aufnahmen', 'Aufnahme', 'Aufnahmen');
 
+export const missingText = (count: number): string => (count === 0 ? ''
+  : count === 1 ? '1 Foto oder Aufnahme fehlt auf diesem Gerät und ist deshalb nicht in der Datei.'
+    : `${count} Fotos oder Aufnahmen fehlen auf diesem Gerät und sind deshalb nicht in der Datei.`);
+
 export const sizeText = (bytes: number): string => (bytes < 1_000_000 ? 'unter 1 MB' : `${Math.round(bytes / 1_000_000)} MB`);
 
 export const dayText = (date: Date): string => day.format(date);

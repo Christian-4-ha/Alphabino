@@ -178,6 +178,29 @@ test.describe('saving', () => {
     await create(page);
   });
 
+  test('is not offered if it could not be restored', async ({ page }) => {
+    await fakeShare(page, 'done');
+    await start(page, [child('Ada', { name: 'x'.repeat(100_000) })]);
+    await openSection(page, 'Sicherung');
+    await button(page, 'Sicherung erstellen').tap();
+    const alert = page.getByRole('alert').filter({ hasText: /./ });
+    await expect(alert).toContainText('ließe sich später nicht wiederherstellen');
+    await expect(alert).toContainText('Lösche Alphabino nicht');
+    await expect(button(page, 'Datei sichern')).toBeHidden();
+    await expect(none(page)).toBeVisible();
+    expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  });
+
+  test('says if a photo is gone', async ({ page }) => {
+    await openBackup(page);
+    await store(page, [{ store: 'ownPictures', value: { id: 'own:1', letter: 'W', word: 'Willi', image: { mediaId: 'gone' } } }]);
+    await create(page);
+    await expect(page.getByText('1 Foto oder Aufnahme fehlt auf diesem Gerät und ist deshalb nicht in der Datei.')).toBeVisible();
+    const waiting = page.waitForEvent('download');
+    await button(page, 'Datei sichern').tap();
+    expect((await contentOf(await waiting)).ownPictures).toEqual([]);
+  });
+
   test('that fails can be tried again', async ({ page }) => {
     await openBackup(page);
     await page.evaluate(() => {
@@ -261,6 +284,27 @@ test.describe('restoring', () => {
     await openSection(other, 'Sicherung');
     await expect(none(other)).toBeVisible();
     await context.close();
+  });
+
+  test('reloads other tabs, so that a running game does not write old progress', async ({ page, context }) => {
+    await openBackup(page);
+    const other = await context.newPage();
+    await other.goto('./');
+    await button(other, 'Ada').tap();
+    await button(other, 'Buchstaben lernen').tap();
+    await expect(other.locator('.picks')).toBeVisible();
+    await page.bringToFront();
+    let loads = 0;
+    page.on('load', () => { loads++; });
+    await chooser(page).setInputFiles(file(backup()));
+    await page.waitForTimeout(400);
+    await button(page, 'Alles ersetzen').tap();
+    await expect(page.locator('.child-card')).toHaveText(['Willi', 'Mia']);
+    await expect(other.locator('.child-card')).toHaveText(['Willi', 'Mia']);
+    // The tab itself goes on without a new start.
+    await page.waitForTimeout(300);
+    expect(loads).toBe(0);
+    expect(await read(page, 'progress')).toEqual([]);
   });
 
   test('refuses wrong files and says why', async ({ page }) => {

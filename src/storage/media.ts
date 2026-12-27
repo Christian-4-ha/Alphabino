@@ -67,12 +67,14 @@ export async function changeWithMedia(change: (tx: MediaTransaction) => Promise<
   try {
     deleted = await deleteUnused(tx, await change(tx));
   } catch (error) {
+    // When the browser gives up, requests only say that they were aborted; the transaction knows why.
+    const cause = tx.error ?? error;
     try {
       tx.abort();
     } catch {
       // Already aborted by the failed request.
     }
-    throw error;
+    throw cause;
   }
   await tx.done;
   deleted.forEach(releaseUrl);

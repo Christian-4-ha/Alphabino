@@ -88,6 +88,21 @@ describe('a recording', () => {
     expect((await recording.stop()).mime).toBe('audio/x-own');
   });
 
+  it.each([
+    ['video/mp4', 'audio/mp4'],
+    ['video/webm;codecs=opus', 'audio/webm;codecs=opus'],
+    ['Audio/MP4; codecs="mp4a.40.2"', 'Audio/MP4; codecs="mp4a.40.2"'],
+    [`audio/webm;codecs=${'x'.repeat(500)}`, 'audio/webm'],
+    ['audio/webm;codecs=\u00f6pus', 'audio/webm'],
+    ['application/octet-stream', 'audio/mp4'],
+    ['nonsense', 'audio/mp4'],
+  ])('called %s is stored as a type that a backup accepts', async (given, stored) => {
+    const recording = await start();
+    FakeRecorder.last.mimeType = given;
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect((await recording.stop()).mime).toBe(stored);
+  });
+
   it('ends by itself after ten seconds', async () => {
     const recording = await start();
     await vi.advanceTimersByTimeAsync(RECORDING_LIMIT_MS - 1);

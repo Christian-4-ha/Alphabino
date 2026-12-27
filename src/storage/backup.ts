@@ -1,24 +1,33 @@
 import { toBase64 } from './base64';
-import { APP, BackupError, readBackup, VERSION } from './backup-format';
+import { APP, BackupError, readBackup, requireRestorable, VERSION } from './backup-format';
 import type { Backup } from './backup-format';
 import { openDatabase } from './db';
 import { changeWithMedia, forgetMediaUrls, STORES } from './media';
-import type { Profile } from './profiles';
+import { tellOtherTabs } from './other-tabs';
+import { isOwnPictureId } from './ids';
 import { SETTINGS_KEY, withDefaults } from './settings';
 
 /** Called after every photo or recording. */
 type OnProgress = (done: number, total: number) => void;
 
+export interface ExportedBackup {
+  file: Blob;
+  /** How many photos and recordings are not in it, because the storage has lost them. */
+  missing: number;
+}
+
 const ANIMAL_WITHOUT_PHOTO = 'fuchs';
+const PICTURE_KEY = 'picture:';
 
 /**
  * Everything in the storage as a JSON file with the media in Base64, as it was
- * at one moment. References to something that is missing are left out, so that
- * the file can always be restored. Rejects when `signal` aborts.
+ * at one moment. What refers to something missing is left out, and nothing is
+ * exported that could not be restored: this rejects with a `BackupError` then.
+ * Also rejects when `signal` aborts.
  */
 export async function exportBackup(
   { createdAt = new Date(), onProgress, signal }: { createdAt?: Date; onProgress?: OnProgress; signal?: AbortSignal } = {},
-): Promise<Blob> {
+): Promise<ExportedBackup> {
   const tx = (await openDatabase()).transaction(STORES);
   tx.done.catch(() => {});
   const [profiles, progressKeys, progress, settings, ownPictures, recordingKeys, recordings, mediaIds] = await Promise.all([
@@ -31,35 +40,55 @@ export async function exportBackup(
     tx.objectStore('recordings').getAll(),
     tx.objectStore('media').getAllKeys(),
   ]);
-  const known = new Set(mediaIds);
+  const stored = new Set(mediaIds);
+  const used = new Set<string>();
+  let missing = 0;
+  /** Notes that the media is needed. */
+  function isThere(mediaId: string): boolean {
+    if (stored.has(mediaId)) used.add(mediaId);
+    else missing++;
+    return stored.has(mediaId);
+  }
   const children = new Set(profiles.map((p) => p.id));
-  const withAvatar = (profile: Profile): Profile =>
-    (typeof profile.avatar === 'string' || known.has(profile.avatar.mediaId) ? profile : { ...profile, avatar: ANIMAL_WITHOUT_PHOTO });
+  const pictures = ownPictures.filter((p) => isThere(p.image.mediaId));
+  const pictureIds = new Set(pictures.map((p) => p.id));
+  /** The recorded word of an own picture that is left out would never be heard. */
+  function isReachable(key: string): boolean {
+    const pictureId = key.startsWith(PICTURE_KEY) ? key.slice(PICTURE_KEY.length) : '';
+    return !isOwnPictureId(pictureId) || pictureIds.has(pictureId);
+  }
 
   const head = JSON.stringify({
     app: APP,
     version: VERSION,
     createdAt: createdAt.toISOString(),
-    profiles: profiles.map(withAvatar),
+    profiles: profiles.map((p) => (typeof p.avatar === 'string' || isThere(p.avatar.mediaId) ? p : { ...p, avatar: ANIMAL_WITHOUT_PHOTO })),
     progress: progressKeys
       .map(([profileId, modeId], i) => ({ profileId, modeId, progress: progress[i] }))
       .filter((entry) => children.has(entry.profileId)),
     settings: withDefaults(settings),
-    ownPictures: ownPictures.filter((p) => known.has(p.image.mediaId)),
-    recordings: recordingKeys.map((key, i) => ({ key, mediaId: recordings[i] })).filter((entry) => known.has(entry.mediaId)),
+    ownPictures: pictures,
+    recordings: recordingKeys
+      .map((key, i) => ({ key, mediaId: recordings[i] }))
+      .filter(({ key, mediaId }) => isReachable(key) && isThere(mediaId)),
   });
 
   // One after the other and each at once into a Blob, which browsers keep
   // outside of the memory of the page.
   const media: Blob[] = [];
+  const infos: { id: string; mime: string }[] = [];
   for (let cursor = await tx.objectStore('media').openCursor(); cursor; cursor = await cursor.continue()) {
     if (signal?.aborted) throw new Error('The backup is not wanted any more');
+    if (!used.has(cursor.key)) continue;
     const { bytes, mime } = cursor.value;
+    infos.push({ id: cursor.key, mime });
     const start = `${media.length > 0 ? ',' : ''}\n{"id":${JSON.stringify(cursor.key)},"mime":${JSON.stringify(mime)},"data":"`;
     media.push(new Blob([start, ...toBase64(bytes), '"}']));
-    onProgress?.(media.length, mediaIds.length);
+    onProgress?.(media.length, used.size);
   }
-  return new Blob([head.slice(0, -1), ',"media":[', ...media, ']}'], { type: 'application/json' });
+  // While the original data still exists.
+  requireRestorable(head, infos);
+  return { file: new Blob([head.slice(0, -1), ',"media":[', ...media, ']}'], { type: 'application/json' }), missing };
 }
 
 /** With the date it has where the device is. */
@@ -93,6 +122,7 @@ export async function restoreBackup(backup: Backup, onProgress?: OnProgress): Pr
   }
   // The same ids may stand for other media now.
   forgetMediaUrls();
+  tellOtherTabs();
 }
 
 /** Checks `file` completely, then replaces everything by it. Rejects with a `BackupError`, without having changed anything. */
