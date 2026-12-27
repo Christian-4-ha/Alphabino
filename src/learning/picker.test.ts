@@ -120,8 +120,9 @@ describe('pickLetter', () => {
     });
 
     it('ignores inactive secure letters', () => {
-      const p = progress({ M: [5], A: [0], L: [0] }, { recent: ['M', 'A', 'L'] });
-      expect(possible(p, ['A', 'L'])).toEqual(['A']);
+      // M is secure but inactive, so it does not count as a recent success.
+      const p = progress({ M: [5], A: [4], L: [0], O: [0] }, { recent: ['M', 'L', 'O'] });
+      expect(possible(p, ['A', 'L', 'O'])).toEqual(['A']);
     });
   });
 

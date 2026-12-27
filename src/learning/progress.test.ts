@@ -132,9 +132,10 @@ describe('recordAnswer', () => {
   it('ignores inactive letters for the threshold', () => {
     const seven: Progress = { ...start, introduced: [...firstSix, 'E'] };
     const active = letters.filter((l) => l !== 'E');
-    // The last six active introduced letters are M A L O S I.
-    const p = answer(withStages(seven, { M: 3, A: 3, L: 3, E: 3 }), 'S', true, active);
-    expect(p.introduced).toEqual(seven.introduced);
+    // The last six active introduced letters are M A L O S I, four of them ready.
+    // Among the last six of all introduced ones (A L O S I E) only three are.
+    const p = answer(withStages(seven, { M: 3, A: 3, L: 3, O: 3 }), 'S', true, active);
+    expect(p.introduced).toEqual([...seven.introduced, 'T']);
   });
 
   it('tops up to six active letters when introduced ones are deactivated', () => {
