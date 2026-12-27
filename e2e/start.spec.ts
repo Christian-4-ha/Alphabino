@@ -195,8 +195,8 @@ test('a tapped mode opens and says its name, uninterrupted by the change', async
   await page.getByRole('button', { name: 'Willi' }).tap();
   await page.getByRole('button', { name: 'Buchstaben lernen' }).tap();
   await expect(page.getByRole('button', { name: 'Zum Menü' })).toBeVisible();
-  // Long enough for the game to cut it off, if it did.
-  await page.waitForTimeout(500);
+  // The first task is there: now the game would cut it off, if it did.
+  await expect(page.getByRole('img', { name: /^Buchstabe / })).toBeVisible();
   const log = await speechLog(page);
   expect(log).toContain('unlock');
   expect(log.at(-1)).toBe('say Buchstaben lernen');
