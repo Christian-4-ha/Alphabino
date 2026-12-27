@@ -422,9 +422,114 @@ test.describe('restoring', () => {
   });
 });
 
+test.describe('on a device without children', () => {
+  const restore = (page: Page) => button(page, 'Sicherung wiederherstellen');
+  const form = (page: Page) => page.getByLabel('Name des Kindes');
+  const open = (page: Page) => page.getByRole('dialog', { name: 'Sicherung wiederherstellen' });
+
+  test('brings the children back without the gate', async ({ page }) => {
+    await page.goto('./');
+    await restore(page).tap();
+    await expect(open(page)).toBeVisible();
+    await chooser(page).setInputFiles(file(await richBackup(page)));
+    await expect(dialog(page)).toContainText('3 Kinder: Willi, Mia und Ben');
+    // Only what is true here.
+    await expect(dialog(page)).toContainText('Es geht also nichts verloren');
+    await expect(dialog(page)).not.toContainText('ersetzt');
+    await expect(open(page)).toHaveCount(0);
+    await page.waitForTimeout(400);
+    await button(page, 'Wiederherstellen').tap();
+    await expect(page.locator('.child-card')).toHaveText(['Willi', 'Mia', 'Ben']);
+    await expect.poll(() => page.locator('.child-card img').first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(600);
+    expect(await storedImages(page)).toHaveLength(2);
+    await page.reload();
+    await expect(page.locator('.child-card')).toHaveCount(3);
+  });
+
+  test('cancelling at either step leads back to the form as it was', async ({ page }) => {
+    await page.goto('./');
+    await form(page).fill('Ada');
+    await restore(page).tap();
+    await button(page, 'Abbrechen').tap();
+    await expect(open(page)).toHaveCount(0);
+    await expect(restore(page)).toBeFocused();
+    await restore(page).tap();
+    await chooser(page).setInputFiles(file(backup()));
+    await expect(dialog(page)).toBeVisible();
+    await button(page, 'Abbrechen').tap();
+    await expect(page.locator('dialog')).toHaveCount(0);
+    await expect(form(page)).toHaveValue('Ada');
+    expect(await names(page)).toEqual([]);
+    await button(page, 'Speichern').tap();
+    await expect(page.locator('.child-card')).toHaveText(['Ada']);
+  });
+
+  test('a wrong file changes nothing, and a right one can follow', async ({ page }) => {
+    await page.goto('./');
+    await restore(page).tap();
+    await chooser(page).setInputFiles(file('{"name":"Einkaufsliste"}'));
+    await expect(open(page).getByRole('alert')).toContainText('keine Sicherung von Alphabino');
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await names(page)).toEqual([]);
+    await chooser(page).setInputFiles(file(backup()));
+    await expect(dialog(page)).toBeVisible();
+    await button(page, 'Abbrechen').tap();
+    await expect(form(page)).toBeVisible();
+  });
+
+  test('does not come back with a file that was still being read when it was cancelled', async ({ page }) => {
+    await page.goto('./');
+    await page.evaluate(() => {
+      const { text } = Blob.prototype;
+      Blob.prototype.text = async function () {
+        await new Promise((resolve) => { setTimeout(resolve, 600); });
+        return text.call(this);
+      };
+    });
+    await restore(page).tap();
+    await chooser(page).setInputFiles(file(backup()));
+    await expect(page.getByText('Datei wird geprüft …')).toBeVisible();
+    await button(page, 'Abbrechen').tap();
+    await page.waitForTimeout(1_200);
+    await expect(page.locator('dialog')).toHaveCount(0);
+  });
+
+  test('warns if there are still own pictures of children who were deleted', async ({ page }) => {
+    await page.goto('./');
+    await expect(form(page)).toBeVisible();
+    await store(page, [{ store: 'ownPictures', value: { id: 'own:1', letter: 'W', word: 'Willi', image: { mediaId: 'photo' } } }]);
+    await restore(page).tap();
+    await chooser(page).setInputFiles(file(backup()));
+    await expect(dialog(page)).toContainText('Alles, was jetzt auf diesem Gerät ist, wird ersetzt');
+    await expect(button(page, 'Alles ersetzen')).toBeVisible();
+  });
+
+  test('is not offered for further children', async ({ page }) => {
+    await start(page, [child('Ada')]);
+    await button(page, 'Kind hinzufügen').tap();
+    await expect(form(page)).toBeVisible();
+    await expect(restore(page)).toHaveCount(0);
+  });
+});
+
 for (const [name, viewport] of Object.entries(sizes)) {
   test.describe(name, () => {
     test.use({ viewport });
+
+    test('restoring from the first form can be read and tapped', async ({ page }) => {
+      await page.goto('./');
+      await button(page, 'Sicherung wiederherstellen').tap();
+      const choices = page.getByRole('dialog').getByRole('button').or(chooser(page));
+      const check = async () => {
+        await expectReadable(page);
+        await expectTapSize(choices, 48);
+        for (const choice of await choices.all()) await expect(choice).toBeInViewport({ ratio: 1 });
+      };
+      await check();
+      await chooser(page).setInputFiles(file(backup({ version: 2 })));
+      await expect(page.getByRole('dialog').getByRole('alert')).toContainText('neueren Version');
+      await check();
+    });
 
     test('everything can be read and tapped', async ({ page }) => {
       await fakeShare(page, 'NotAllowedError');

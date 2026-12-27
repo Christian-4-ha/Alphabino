@@ -9,6 +9,7 @@ import { icon, iconButton } from './icons';
 import { isIosTab } from './installed';
 import { menuScreen } from './menu';
 import { settingsScreen } from './settings';
+import { openRestore } from './settings/restore';
 import { answerInTime, troubleMessage } from './trouble';
 
 function wordmark(): HTMLElement {
@@ -50,7 +51,10 @@ const installFirst = (): HTMLElement => el('p', { className: 'bar__hint' },
 
 /** First start: parents enter the first child without passing the gate of the settings. */
 const firstChildScreen: Screen = (root, nav) => {
+  const leaving = new AbortController();
   const form = createChildForm({
+    // After a new device or a deleted icon nobody should have to make up a child first.
+    instead: [button({ className: 'button restore-button', onTap: () => openRestore(root, nav, leaving.signal) }, 'Sicherung wiederherstellen')],
     onSave: async (child, photo) => {
       await answerInTime(saveProfile(child, photo));
       nav.go(profilesScreen);
@@ -60,5 +64,8 @@ const firstChildScreen: Screen = (root, nav) => {
     el('header', { className: 'bar' }, wordmark(), ...(isIosTab() ? [installFirst()] : [])),
     el('div', { className: 'stage' }, form.element),
   );
-  return () => form.leave();
+  return () => {
+    leaving.abort();
+    form.leave();
+  };
 };

@@ -24,11 +24,13 @@ function newChild(): Profile {
 /**
  * Name and picture of a child. Without `child` it makes a new one. `onSave`
  * gets the complete profile and, if its avatar is a new one, the `photo` to be
- * stored with it; if it rejects, the form says so and stays usable. Call
- * `leave` when the form is not shown any more.
+ * stored with it; if it rejects, the form says so and stays usable. `instead`
+ * stands next to the button that saves. Call `leave` when the form is not
+ * shown any more.
  */
 export function createChildForm(
-  { child = newChild(), onSave }: { child?: Profile; onSave(child: Profile, photo?: NewMedia): Promise<void> },
+  { child = newChild(), instead = [], onSave }:
+  { child?: Profile; instead?: Node[]; onSave(child: Profile, photo?: NewMedia): Promise<void> },
 ): { element: HTMLFormElement; leave(): void } {
   let avatar = child.avatar;
   let photo: NewMedia | undefined;
@@ -101,7 +103,8 @@ export function createChildForm(
     { className: 'child-form', noValidate: true, onsubmit: (event) => { event.preventDefault(); void submit(); } },
     el('div', { className: 'child-form__name' },
       el('div', { className: 'child-form__picture' }, preview, photoInput.element),
-      el('label', { htmlFor: name.id, className: 'field-label' }, 'Name des Kindes'), name, problem, save),
+      el('label', { htmlFor: name.id, className: 'field-label' }, 'Name des Kindes'), name, problem,
+      el('div', { className: 'child-form__actions' }, save, ...instead)),
     el('fieldset', { className: 'choices' },
       el('legend', { className: 'field-label' }, 'Bild des Kindes'), ...choices),
   );

@@ -383,6 +383,18 @@ button.block:active {
   gap: var(--space-s);
 }
 
+.child-form__actions {
+  display: grid;
+  gap: var(--space-s);
+}
+
+/* Quieter than saving, which most parents want here. */
+.child-form .restore-button {
+  min-height: var(--tap);
+  border-color: transparent;
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+
 .child-form__picture {
   display: grid;
   justify-items: center;
@@ -488,6 +500,25 @@ button.block:active {
 
   .child-form__name {
     gap: 0.25rem;
+  }
+
+  /* No room for a line of its own. */
+  .child-form__actions:has(.restore-button) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+
+  .child-form__actions .restore-button {
+    width: min-content;
+    padding: 0 0.8rem;
+  }
+
+  .child-form__actions:has(.restore-button) .action {
+    padding: 0 0.8rem;
+  }
+
+  .child-form__actions:has(.restore-button) .icon {
+    display: none;
   }
 
   .own-form .text-field,

@@ -49,8 +49,9 @@ Zeigt sich noch die alte Version, die Schritte einmal wiederholen.
 
 Wer das Symbol vom Home-Bildschirm löscht, löscht auch alle Daten. Unter „Einstellungen“ → „Sicherung“ entsteht eine
 Datei mit allem, die man in „Dateien“ oder iCloud Drive ablegt oder per AirDrop auf ein anderes Gerät schickt. Beim
-Wiederherstellen ersetzt sie alles, was auf dem Gerät ist. Die Datei enthält Fotos und Stimmen und gehört nicht in
-fremde Hände.
+Wiederherstellen ersetzt sie alles, was auf dem Gerät ist. Auf einem neuen Gerät geht
+das gleich im ersten Formular mit „Sicherung wiederherstellen“. Die Datei enthält Fotos und Stimmen und gehört nicht in fremde
+Hände.
 
 ## Entwicklung
 

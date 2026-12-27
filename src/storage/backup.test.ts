@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Progress } from '../learning/progress';
-import { backupFileName, exportBackup, importBackup, restoreBackup } from './backup';
+import { backupFileName, exportBackup, importBackup, isStorageEmpty, restoreBackup } from './backup';
 import { readBackup } from './backup-format';
 import { openDatabase } from './db';
 import { bytes, clearDatabase } from './db.testkit';
@@ -434,5 +434,24 @@ describe('refused, with the old data untouched:', () => {
     const backup = await readBackup(await exported());
     vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => { throw new DOMException('closed', 'InvalidStateError'); });
     await expect(restoreBackup(backup)).rejects.toMatchObject({ reason: 'failed' });
+  });
+});
+
+describe('an empty storage', () => {
+  beforeEach(clearDatabase);
+
+  it('is one without children, own pictures and recordings', async () => {
+    expect(await isStorageEmpty()).toBe(true);
+    await saveSettings({ ...await getSettings(), letterAudio: 'name' });
+    expect(await isStorageEmpty()).toBe(true);
+  });
+
+  it.each([
+    ['a child', () => saveProfile(child('a'))],
+    ['an own picture', () => saveOwnPicture({ id: 'own:1', letter: 'W', word: 'Willi', image: { mediaId: 'x' } })],
+    ['a recording', () => saveRecording('letter:M', { id: 'mmm', bytes: bytes(1), mime: 'audio/mp4' })],
+  ])('is not one with %s', async (_, add) => {
+    await add();
+    expect(await isStorageEmpty()).toBe(false);
   });
 });

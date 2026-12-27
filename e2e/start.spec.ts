@@ -18,6 +18,7 @@ for (const [name, viewport] of Object.entries(sizes)) {
     test('leads from the first start through the profile to the menu', async ({ page }) => {
       await page.goto('./');
       await expect(page.getByLabel('Name des Kindes')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Sicherung wiederherstellen' })).toBeInViewport({ ratio: 1 });
       await expectFits(page);
       await expectTapSize(page.getByRole('button').or(page.getByRole('radio')).or(page.getByRole('textbox')));
 
@@ -41,6 +42,7 @@ for (const [name, viewport] of Object.entries(sizes)) {
       test('the first form says that installing comes first', async ({ page }) => {
         await page.goto('./');
         await expect(page.getByText('zuerst installieren')).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole('button', { name: 'Sicherung wiederherstellen' })).toBeInViewport({ ratio: 1 });
         await expectFits(page);
         await expectTapSize(page.getByRole('button').or(page.getByRole('radio')).or(page.getByRole('textbox')));
         await createFirstChild(page, 'Willi');
@@ -187,11 +189,14 @@ test('a new screen takes the focus without a visible ring, and the menu has a he
 });
 
 test('a tapped mode opens and says its name, uninterrupted by the change', async ({ page }) => {
-  await fakeVoice(page);
+  // It must not end by itself here: right after it the game says its first letter, which begins with a cancel.
+  await fakeVoice(page, 60_000);
   await createFirstChild(page, 'Willi');
   await page.getByRole('button', { name: 'Willi' }).tap();
   await page.getByRole('button', { name: 'Buchstaben lernen' }).tap();
   await expect(page.getByRole('button', { name: 'Zum Menü' })).toBeVisible();
+  // Long enough for the game to cut it off, if it did.
+  await page.waitForTimeout(500);
   const log = await speechLog(page);
   expect(log).toContain('unlock');
   expect(log.at(-1)).toBe('say Buchstaben lernen');
