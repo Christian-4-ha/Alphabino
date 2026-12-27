@@ -1,0 +1,63 @@
+# Checkliste für echte Geräte
+
+Stimme, Mikrofon, Kamera und Installation lassen sich nur auf einem echten iPad oder iPhone prüfen. Das dauert etwa eine
+halbe Stunde, am besten einmal je Gerät. Alles in der **installierten** App prüfen, nicht im Browser.
+
+Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und was passiert ist.
+
+## Installation
+
+- [ ] In Safari zeigen „Einstellungen“ → „Kinder“, wie Alphabino auf den Home-Bildschirm kommt.
+- [ ] Nach dem Installieren sind Symbol und Name gut zu erkennen. Alphabino öffnet sich ohne Adresszeile.
+- [ ] Der Hinweis zur Installation ist in der installierten App nicht mehr da.
+- [ ] Nichts verschwindet hinter Uhr, Kamera-Aussparung oder dem Strich am unteren Rand.
+
+## Ton
+
+- [ ] „Einstellungen“ → „Ton“ meldet eine deutsche Stimme, und „Stimme ausprobieren“ klingt deutsch.
+- [ ] Einzelne Buchstaben sind verständlich, vor allem C, Q, V, W, X, Y und Z.
+- [ ] Schon das erste Antippen nach dem Start ist zu hören: Kind wählen, dann „Buchstaben lernen“.
+- [ ] Der erste Buchstabe kommt nach dem Namen des Spiels und schneidet ihn nicht ab.
+- [ ] Zum Home-Bildschirm wechseln, eine Minute warten, zurückkehren: Der Ton geht noch.
+- [ ] Schnell auf mehrere Bilder tippen: Nichts hängt, zuletzt ist das letzte Bild zu hören.
+- [ ] Mit Stummschalter oder Lautlos-Modus: aufschreiben, ob Stimme und eigene Aufnahmen zu hören sind.
+
+## Mikrofon
+
+- [ ] Beim ersten Aufnehmen fragt das Gerät nach dem Mikrofon. Nach „Erlauben“ läuft die Aufnahme.
+- [ ] Die Aufnahme lässt sich anhören, klingt laut genug und ist danach im Spiel zu hören.
+- [ ] Nach „Nicht erlauben“ erklärt die App, was zu tun ist.
+
+## Fotos
+
+- [ ] Ein Foto direkt mit der Kamera aufnehmen: Es steht richtig herum.
+- [ ] Ein sehr großes Foto aus der Mediathek auswählen: Es erscheint nach kurzer Zeit, die App stürzt nicht ab.
+- [ ] Das eigene Bild kommt im Spiel vor und wird mit seinem Wort angesagt.
+
+## Bedienung
+
+- [ ] In den Formularen für Kinder und eigene Bilder bleibt das Eingabefeld über der Tastatur sichtbar.
+- [ ] „Fertig“ auf der Tastatur schließt sie, danach ist „Speichern“ zu erreichen.
+- [ ] Hochkant erscheint das Bild zum Drehen. Zurück im Querformat ist alles wie vorher, auch getippter Text.
+- [ ] Langes Drücken auf Bilder und Knöpfe öffnet kein Menü und markiert nichts. Doppeltippen vergrößert nichts.
+
+## Ohne Internet
+
+- [ ] Alphabino einmal mit Internet öffnen und eine Minute warten. Flugmodus einschalten, WLAN ausschalten, App ganz
+      schließen und neu öffnen.
+- [ ] Mehrere Aufgaben lösen: Alle Bilder erscheinen, und die Stimme spricht.
+- [ ] „Über die App“ → „Lizenz der Bilder“ öffnet sich.
+
+## Sicherung
+
+- [ ] „Sicherung erstellen“, dann „Datei sichern“ und in „Dateien“ ablegen. Dort liegt genau eine Datei.
+- [ ] Ein Kind umbenennen, dann die Datei wiederherstellen: Der alte Name ist zurück, mit Fotos und Aufnahmen.
+- [ ] Die Datei per AirDrop an ein zweites Gerät schicken, dort in „Dateien“ ablegen und wiederherstellen.
+
+## Neue Version
+
+Erst möglich, wenn eine neue Version veröffentlicht ist.
+
+- [ ] Alphabino mit Internet öffnen und ein paar Aufgaben lösen: Das Spiel wird nicht unterbrochen.
+- [ ] Nach etwa einer Minute die App ganz schließen und neu öffnen: Die neue Version ist da, alle Daten auch.
+- [ ] Aufschreiben, ob einmal Schließen gereicht hat.

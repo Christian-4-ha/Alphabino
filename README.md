@@ -1,1 +1,87 @@
 # Alphabino
+
+<img src="public/icons/icon-192.png" width="96" height="96" alt="App-Symbol: ein roter Buchstabenwürfel mit dem A" />
+
+Alphabino hilft Kindern, Buchstaben zu lernen, bevor sie lesen können. Das Kind sieht und hört einen Buchstaben und sucht
+unter vier Bildern das, das damit anfängt. Was noch schwerfällt, kommt öfter dran, und regelmäßig ist etwas dabei, das
+schon sicher klappt.
+
+- Für iPad und iPhone im Querformat, nach dem ersten Öffnen auch ohne Internet
+- Mehrere Kinder, jedes mit eigenem Lernstand
+- Eigene Fotos und Aufnahmen: Wer Opa Willi kennt, kennt das W
+- Keine Werbung, keine Kosten, keine Anmeldung
+
+**App öffnen:** <https://christian-4-ha.github.io/Alphabino/>
+
+## Datenschutz
+
+Namen, Fotos, Aufnahmen und Lernstände bleiben auf dem Gerät. Alphabino hat keinen Server für Daten und zählt nicht mit,
+wer die App benutzt. Aus dem Internet lädt sie nur sich selbst und neue Versionen, und zwar von GitHub Pages. Wie bei
+jeder Internetseite sieht der Anbieter dabei die Internetadresse des Geräts.
+
+## Auf iPad und iPhone installieren
+
+1. Die Adresse oben in **Safari** öffnen.
+2. Auf **Teilen** tippen (Quadrat mit Pfeil nach oben). In manchen Versionen steckt es hinter „…“.
+3. **Zum Home-Bildschirm** wählen. Eventuell die Liste nach oben schieben. Gibt es einen Schalter „Als Web-App öffnen“,
+   bleibt er eingeschaltet.
+4. Auf **Hinzufügen** tippen und Alphabino über das neue Symbol öffnen, beim ersten Mal mit Internet.
+
+**Erst installieren, dann Kinder und Fotos anlegen:** Der Browser und die installierte App haben getrennte Daten. Was
+schon im Browser angelegt ist, lässt sich mit einer Sicherung mitnehmen.
+
+Zum Sprechen nutzt Alphabino die Stimme des Geräts. Fehlt eine deutsche, steht unter „Einstellungen“ → „Ton“, wie man
+sie lädt. Am schönsten klingen die Laute, wenn Eltern sie unter „Buchstaben“ selbst aufnehmen.
+
+## Neue Versionen
+
+Alphabino sucht nach einer neuen Version, sobald man es öffnet oder zu ihm zurückkehrt, und lädt sie im Hintergrund.
+Aktiv wird sie erst beim nächsten Start, nie mitten im Spiel:
+
+1. Alphabino mit Internet öffnen und etwa eine Minute warten.
+2. Die App ganz schließen: vom unteren Rand nach oben wischen, kurz halten und Alphabino nach oben wegschieben. Auch
+   offene Browser-Tabs mit Alphabino schließen.
+3. Neu öffnen. Kinder, Fotos und Lernstände bleiben erhalten.
+
+Zeigt sich noch die alte Version, die Schritte einmal wiederholen.
+
+## Sicherung
+
+Wer das Symbol vom Home-Bildschirm löscht, löscht auch alle Daten. Unter „Einstellungen“ → „Sicherung“ entsteht eine
+Datei mit allem, die man in „Dateien“ oder iCloud Drive ablegt oder per AirDrop auf ein anderes Gerät schickt. Beim
+Wiederherstellen ersetzt sie alles, was auf dem Gerät ist. Die Datei enthält Fotos und Stimmen und gehört nicht in
+fremde Hände.
+
+## Entwicklung
+
+Nötig ist Node.js ab Version 22.
+
+| Befehl | Zweck |
+|---|---|
+| `npm ci` | Abhängigkeiten installieren |
+| `npm run dev` | Entwicklungsserver, ohne Offline-Speicher |
+| `npm test` | Tests der Logik und des Speichers |
+| `npm run build` | Typen prüfen und nach `dist/` bauen |
+| `npm run preview` | den gebauten Stand ansehen |
+| `npm run e2e` | Abläufe im Browser; vorher einmal `npx playwright install chromium` |
+| `E2E_WEBKIT=1 npm run e2e` | dasselbe zusätzlich mit WebKit, der Browserengine von Safari |
+| `npm run pictures` | Bilder aus Noto Emoji neu schreiben |
+| `npm run icons` | App-Symbole neu zeichnen |
+
+GitHub Actions testet jeden Push und jeden Pull Request in Chromium und WebKit. Was auf `main` landet, wird nach den Tests
+auf GitHub Pages veröffentlicht. Dafür muss im Repository unter „Settings“ → „Pages“ als Quelle „GitHub Actions“
+eingestellt sein.
+
+Was kein Test ersetzen kann, steht in der [Checkliste für echte Geräte](docs/geraete-checkliste.md). Entwurf und Plan
+liegen in [`docs/superpowers`](docs/superpowers).
+
+Fotos und Aufnahmen gehören nie ins Repository, auch nicht für Tests.
+
+## Lizenzen von Bildern und Schrift
+
+- Die meisten Bilder sind [Noto Emoji](https://github.com/googlefonts/noto-emoji) von Google, Apache License 2.0. Einige
+  sind für Alphabino gezeichnet. Näheres in [`public/licenses/noto-emoji.txt`](public/licenses/noto-emoji.txt).
+- Die Schrift [Andika](https://software.sil.org/andika/) ist von SIL International, SIL Open Font License 1.1, siehe
+  [`public/licenses/andika.txt`](public/licenses/andika.txt).
+
+Beide Texte sind auch in der App unter „Über die App“ zu lesen.
