@@ -372,6 +372,8 @@ test.describe('section "Ton"', () => {
     await expect(page.getByText(/Bedienungshilfen/)).toBeHidden();
     await button(page, 'Stimme ausprobieren').tap();
     await expect.poll(async () => (await spoken(page)).length).toBe(1);
+    // The speaker gives up after 5 s. A voice manages 13 characters in a second, a very slow one half of that.
+    expect((await spoken(page))[0].length).toBeLessThanOrEqual(25);
   });
 });
 

@@ -67,5 +67,5 @@ function voice({ nav, leaving }: Page): HTMLElement {
     el('p', { className: 'card__hint' }, 'Sie spricht alle Wörter, für die es keine eigene Aufnahme gibt.'),
     status, help,
     el('div', { className: 'button-row' },
-      textButton('speaker', 'Stimme ausprobieren', () => void nav.speaker.say('Hallo! Ich spreche die Wörter: Affe, Banane, Clown.'))));
+      textButton('speaker', 'Stimme ausprobieren', () => void nav.speaker.say('Hallo! Affe, Banane.'))));
 }
