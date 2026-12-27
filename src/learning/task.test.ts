@@ -157,7 +157,7 @@ describe('buildTask', () => {
 
     it.each([
       ['K', 'yak'], ['B', 'yak'], ['K', 'yoga'], ['B', 'yoga'], ['M', 'karotte'], ['K', 'hase'], ['M', 'orange'], ['A', 'orange'],
-      ['R', 'seehund'], ['K', 'tasse'], ['B', 'tasse'], ['K', 'vase'], ['E', 'nuss'], ['F', 'ente'], ['A', 'gorilla'], ['W', 'uhr'],
+      ['R', 'seehund'], ['K', 'tasse'], ['B', 'tasse'], ['E', 'nuss'], ['F', 'ente'], ['A', 'gorilla'], ['W', 'uhr'],
     ] as [Letter, string][])('is not a picture with another name when %s is asked: %s, even as a standard', (asked, file) => {
       const picture = content.pictures.find((p) => p.id === `de:${file}`)!;
       const pictures = { ...builtIn, [picture.letter]: [picture, ...builtIn[picture.letter].filter((p) => p !== picture)] };

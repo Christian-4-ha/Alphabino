@@ -136,7 +136,7 @@ Das erste Wort ist das Standardbild. Mit * markierte Bilder fehlen im Set und we
 | F | Fisch, Frosch, Fuchs, Feuer, Flugzeug | S | Sonne, Seehund, Salat, Sofa |
 | G | Giraffe, Gorilla, Gitarre, Gans, Gurke | T | Tiger, Tomate, Traktor, Tasse, Trommel |
 | H | Hund, Hase, Haus, Hahn, Hammer, Herz | U | Uhr, Uhu, U-Boot*, Unterhose |
-| I | Igel, Insel, Iglu* | V | Vogel, Vulkan, Vase |
+| I | Igel, Insel, Iglu* | V | Vogel |
 | J | Jojo, Jacke* | W | Wal, Wolf, Wolke, Wurm |
 | K | Katze, Kuh, Krokodil, Käse, Karotte | X | Xylophon* |
 | L | Löwe, Lama, Lampe, Lolli | Y | Yak*, Yoga |

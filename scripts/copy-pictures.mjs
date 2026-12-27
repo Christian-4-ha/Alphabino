@@ -28,7 +28,7 @@ const pictures = {
   sonne: 'sun', seehund: 'seal', salat: 'green-salad', sofa: 'couch-and-lamp',
   tiger: 'tiger', tomate: 'tomato', traktor: 'tractor', tasse: 'hot-beverage', trommel: 'drum',
   uhr: 'ten-oclock', uhu: 'owl', unterhose: 'briefs',
-  vogel: 'bird', vulkan: 'volcano', vase: 'amphora',
+  vogel: 'bird',
   wal: 'whale', wolf: 'wolf', wolke: 'cloud', wurm: 'worm',
   yoga: 'person-in-lotus-position',
   zebra: 'zebra', zitrone: 'lemon', zug: 'locomotive', zahn: 'tooth', zwiebel: 'onion', zelt: 'tent',
