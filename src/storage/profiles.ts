@@ -1,0 +1,49 @@
+import type { Letter } from '../content';
+import type { CaseMode } from '../learning/task';
+import { openDatabase } from './db';
+import { changeWithMedia } from './media';
+import type { MediaRef } from './media';
+
+export interface Profile {
+  id: string;
+  name: string;
+  /** Name of an animal picture, or a photo. */
+  avatar: string | MediaRef;
+  caseMode: CaseMode;
+  active: Letter[];
+  /** Picture ids that replace the general standard for this child. */
+  standardOverrides: Partial<Record<Letter, string>>;
+}
+
+const photoOf = (profile: Profile | undefined): string[] =>
+  profile && typeof profile.avatar !== 'string' ? [profile.avatar.mediaId] : [];
+
+/** In the order they were created. */
+export async function listProfiles(): Promise<Profile[]> {
+  return (await openDatabase()).getAll('profiles');
+}
+
+/** Adds or changes a profile. A replaced photo is deleted. */
+export function saveProfile(profile: Profile): Promise<void> {
+  return changeWithMedia(async (tx) => {
+    const store = tx.objectStore('profiles');
+    const key = await store.index('id').getKey(profile.id);
+    const old = key === undefined ? undefined : await store.get(key);
+    await store.put(profile, key);
+    return photoOf(old);
+  });
+}
+
+/** Also deletes the child's progress in all modes and the photo. */
+export function deleteProfile(id: string): Promise<void> {
+  return changeWithMedia(async (tx) => {
+    // An array sorts after every string, so this covers all modes of the profile.
+    await tx.objectStore('progress').delete(IDBKeyRange.bound([id], [id, []]));
+    const store = tx.objectStore('profiles');
+    const key = await store.index('id').getKey(id);
+    if (key === undefined) return [];
+    const profile = await store.get(key);
+    await store.delete(key);
+    return photoOf(profile);
+  });
+}

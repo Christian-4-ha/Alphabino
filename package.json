@@ -15,11 +15,13 @@
     "@iconify-json/noto": "^1.2.10",
     "@playwright/test": "1.63.0",
     "@types/node": "^26.6.12",
+    "fake-indexeddb": "^6.2.9",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@fontsource/andika": "^6.0.1"
+    "@fontsource/andika": "^6.0.1",
+    "idb": "^8.0.4"
   }
 }
