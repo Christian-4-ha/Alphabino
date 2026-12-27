@@ -2,6 +2,7 @@ import type { Content, Picture } from '../../content';
 import { el } from '../../screens/dom';
 import { isOwnPictureId } from '../../storage/ids';
 import type { Library } from '../../storage/library';
+import { patiently } from './patience';
 
 /** Playing without a picture is better than not playing. */
 const LOAD_LIMIT_MS = 2_000;
@@ -10,8 +11,8 @@ const LOAD_LIMIT_MS = 2_000;
 export interface Images {
   /** Always the same element for a picture: moving it instead of making a new one avoids flicker. */
   of(picture: Picture): HTMLImageElement;
-  /** Resolves when the images are loaded, or after a while without them. Never rejects. */
-  ready(pictures: Picture[]): Promise<void>;
+  /** Resolves when the images are loaded, or after `limitMs` without them. Never rejects. */
+  ready(pictures: Picture[], limitMs?: number): Promise<void>;
   /** True if the image turned out to be unreadable. */
   isBroken(picture: Picture): boolean;
 }
@@ -42,10 +43,8 @@ export function createImages(): Images {
   return {
     of: (picture) => entry(picture).image,
     isBroken: (picture) => broken.has(picture.id),
-    async ready(pictures) {
-      const all = Promise.all(pictures.map((p) => entry(p).loaded));
-      await Promise.race([all, new Promise((resolve) => { setTimeout(resolve, LOAD_LIMIT_MS); })]);
-    },
+    ready: (pictures, limitMs = LOAD_LIMIT_MS) =>
+      patiently(Promise.all(pictures.map((p) => entry(p).loaded)), limitMs),
   };
 }
 

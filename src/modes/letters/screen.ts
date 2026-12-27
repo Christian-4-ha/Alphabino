@@ -20,6 +20,8 @@ export const MODE_ID = 'letters';
 const CHANGE_MS = 450;
 /** Without a voice the pictures would only flash up. */
 const NAMING_MS = 700;
+/** No taps count while the next task waits for its images, which are mostly there already. */
+const NEXT_LIMIT_MS = 500;
 
 const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
@@ -122,7 +124,7 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId
     onNext: onTap(() => {
       speaker.stop();
       game.next();
-      void showTask();
+      void showTask(NEXT_LIMIT_MS);
     }),
   });
 
@@ -136,10 +138,10 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId
     board.highlight(null);
   }
 
-  async function showTask(): Promise<void> {
+  async function showTask(imageLimitMs?: number): Promise<void> {
     const mine = turn;
     beginChange();
-    await images.ready(game.task.options);
+    await images.ready(game.task.options, imageLimitMs);
     if (turn !== mine) return;
     board.showTask(game.task);
     if (!board.element.isConnected) root.append(board.element);

@@ -1,4 +1,5 @@
 import { drawing } from '../../screens/dom';
+import { patiently } from './patience';
 
 /** The drawing is 100 units of font size; a single letter always gets the same size, so that c and C differ. */
 const FONT_SIZE = 100;
@@ -6,10 +7,12 @@ const SMALLEST = 98;
 const MARGIN = 9;
 /** The two forms of a letter stand closer than words, which leaves them more size. */
 const WORD_SPACING = -14;
+/** Another font is better than no letter. */
+const FONT_LIMIT_MS = 2_000;
 
-/** Resolves when letters can be measured; never rejects. */
-export async function letterFontReady(): Promise<void> {
-  await document.fonts.load(`700 ${FONT_SIZE}px Andika`).catch(() => {});
+/** Resolves when letters can be measured, or after a while with whatever font is there; never rejects. */
+export function letterFontReady(): Promise<void> {
+  return patiently(document.fonts.load(`700 ${FONT_SIZE}px Andika`), FONT_LIMIT_MS);
 }
 
 /** `text` as a drawing that fills its box as far as its ink allows, with the ink in the middle. */

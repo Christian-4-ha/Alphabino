@@ -542,12 +542,14 @@ button.block:active {
 .picks {
   grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
   gap: var(--gap);
-  transition: opacity 0.2s, visibility 0s 0.2s;
+  transition: opacity 0.2s;
 }
 
 .picks.is-over {
   opacity: 0;
   visibility: hidden;
+  /* Only on the way out, otherwise the next pictures would appear late. */
+  transition: opacity 0.2s, visibility 0s 0.2s;
 }
 
 .pick {

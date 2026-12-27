@@ -242,6 +242,37 @@ test('never waits for the voice', async ({ page }) => {
   await expect(pick(page, letter === 'W' ? 'Maus' : 'Wal')).toBeVisible({ timeout: 1500 });
 });
 
+test('the next pictures are visible at once', async ({ page }) => {
+  await openLetters(page, ['W', 'M']);
+  await pick(page, (await wordsOf(page)).includes('Wal') ? 'Wal' : 'Maus').tap();
+  await settled(page);
+  const visibility = await page.evaluate(async () => {
+    const old = document.querySelector('.pick');
+    document.querySelector<HTMLElement>('.tool--next')!.click();
+    while (document.querySelector('.pick') === old) await new Promise(requestAnimationFrame);
+    return getComputedStyle(document.querySelector('.pick')!).visibility;
+  });
+  expect(visibility).toBe('visible');
+});
+
+test.describe('when loading hangs', () => {
+  test('pictures hold up the next letter only for a moment', async ({ page }) => {
+    await page.route('**/pictures/**', () => {});
+    await openLetters(page, ['W', 'M']);
+    const isW = (await wordsOf(page)).includes('Wal');
+    await pick(page, isW ? 'Wal' : 'Maus').tap();
+    await settled(page);
+    await next(page).tap();
+    await expect(pick(page, isW ? 'Maus' : 'Wal')).toBeVisible({ timeout: 1200 });
+  });
+
+  test('the font does not keep the letter away', async ({ page }) => {
+    await page.addInitScript(() => { FontFaceSet.prototype.load = () => new Promise(() => {}); });
+    await openLetters(page, ['W']);
+    await expect(pick(page, 'Wal')).toBeVisible();
+  });
+});
+
 test('a tap before the first letter is said is not talked over', async ({ page }) => {
   await fakeVoice(page, 4500);
   await openLetters(page, ['W']);
