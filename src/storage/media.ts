@@ -17,7 +17,8 @@ export interface NewMedia {
 
 export type RecordingKey = `letter:${Letter}` | `picture:${string}`;
 
-const STORES = ['profiles', 'ownPictures', 'progress', 'media', 'recordings', 'settings'] as const;
+/** All of them. */
+export const STORES = ['profiles', 'ownPictures', 'progress', 'media', 'recordings', 'settings'] as const;
 export type MediaTransaction = IDBPTransaction<Schema, typeof STORES, 'readwrite'>;
 
 /** One object URL per media id; repeated calls would otherwise pile up memory. */
@@ -33,6 +34,11 @@ function releaseUrl(id: string): void {
   const url = urls.get(id);
   urls.delete(id);
   url?.then((u) => URL.revokeObjectURL(u), () => {});
+}
+
+/** After everything in the storage was replaced. */
+export function forgetMediaUrls(): void {
+  [...urls.keys()].forEach(releaseUrl);
 }
 
 async function deleteUnused(tx: MediaTransaction, ids: string[]): Promise<string[]> {

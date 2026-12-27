@@ -1,0 +1,330 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Progress } from '../learning/progress';
+import { backupFileName, exportBackup, importBackup, restoreBackup } from './backup';
+import { readBackup } from './backup-format';
+import { openDatabase } from './db';
+import { bytes, clearDatabase } from './db.testkit';
+import { changeWithMedia, getMediaUrl, getRecording, saveRecording } from './media';
+import { listOwnPictures, saveOwnPicture } from './pictures';
+import { listProfiles, saveProfile } from './profiles';
+import type { Profile } from './profiles';
+import { loadProgress, saveProgress } from './progress';
+import { getSettings, saveSettings } from './settings';
+
+const child = (id: string, change: Partial<Profile> = {}): Profile => ({
+  id, name: id, avatar: 'fuchs', caseMode: 'mixed', active: ['A', 'M'], standardOverrides: {}, ...change,
+});
+const progress = (taskCount: number): Progress => ({
+  states: { A: { stage: 2, lastSeen: 1 }, M: { stage: 5, lastSeen: 3 } }, introduced: ['M', 'A'], taskCount, missesInRow: 1, recent: ['A', 'M', 'A'],
+});
+const allBytes = Uint8Array.from({ length: 70_000 }, (_, i) => (i * 7) & 255).buffer;
+
+/** One of everything the app stores. The names test the encoding, too. */
+async function fill(): Promise<void> {
+  await saveProfile(child('z', { name: 'Zoë „Zo“ 🦊', avatar: { mediaId: 'face' }, standardOverrides: { M: 'own:willi' } }),
+    { id: 'face', bytes: bytes(1, 2, 3), mime: 'image/jpeg' });
+  await saveProfile(child('a', { caseMode: 'upper' }));
+  await saveProgress('z', 'letters', progress(3));
+  await saveProgress('z', 'writing', progress(7));
+  await saveOwnPicture({ id: 'own:willi', letter: 'W', word: 'Willi', image: { mediaId: 'photo' } },
+    { photo: { id: 'photo', bytes: allBytes, mime: 'image/jpeg' }, asStandard: true });
+  await saveOwnPicture({ id: 'own:auto', letter: 'A', word: 'Auto', image: { mediaId: 'car' } },
+    { photo: { id: 'car', bytes: bytes(0, 255), mime: 'image/png' } });
+  await saveRecording('letter:M', { id: 'mmm', bytes: bytes(9, 8), mime: 'audio/mp4;codecs=mp4a.40.2' });
+  await saveRecording('picture:own:willi', { id: 'word', bytes: bytes(7), mime: 'audio/webm; codecs="opus"' });
+  await saveSettings({ ...await getSettings(), letterAudio: 'name', hidden: ['de:affe'] });
+}
+
+/** Everything in the storage, with the content of the media as text. */
+async function contentOfDatabase(): Promise<unknown> {
+  const db = await openDatabase();
+  const entries = await Promise.all([...db.objectStoreNames].map(async (name) => {
+    const [keys, values] = await Promise.all([db.getAllKeys(name), db.getAll(name)]);
+    const isNumbered = name === 'profiles' || name === 'ownPictures';
+    return [name, values.map((value, i) => [
+      isNumbered ? i : keys[i],
+      typeof value === 'object' && 'bytes' in value ? { mime: value.mime, bytes: Buffer.from(value.bytes).toString('hex') } : value,
+    ])];
+  }));
+  return Object.fromEntries(entries);
+}
+
+type Json = Record<string, any>;
+const parse = async (file: Blob): Promise<Json> => JSON.parse(await file.text());
+const toFile = (content: unknown): Blob => new Blob([typeof content === 'string' ? content : JSON.stringify(content)]);
+/** A good backup in which `change` spoils something. */
+async function spoilt(change: (json: Json) => void): Promise<Blob> {
+  const json = await parse(await exportBackup());
+  change(json);
+  return toFile(json);
+}
+
+beforeEach(async () => {
+  await clearDatabase();
+  await fill();
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+describe('export', () => {
+  it('is a JSON file that says what it is', async () => {
+    const createdAt = new Date('2026-12-27T13:05:00Z');
+    const file = await exportBackup({ createdAt });
+    expect(file.type).toBe('application/json');
+    expect(await parse(file)).toMatchObject({ app: 'alphabino', version: 1, createdAt: '2026-12-27T13:05:00.000Z' });
+  });
+
+  it('has the date of the place in its name', () => {
+    expect(backupFileName(new Date(2026, 0, 5, 0, 10))).toBe('alphabino-sicherung-2026-01-05.json');
+    expect(backupFileName(new Date(2026, 11, 27, 23, 50))).toBe('alphabino-sicherung-2026-12-27.json');
+  });
+
+  it('tells how far it is', async () => {
+    const seen: number[][] = [];
+    await exportBackup({ onProgress: (done, total) => seen.push([done, total]) });
+    expect(seen).toEqual([[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]]);
+  });
+
+  it('ends when it is not wanted any more', async () => {
+    const giveUp = new AbortController();
+    const seen: number[] = [];
+    const work = exportBackup({ signal: giveUp.signal, onProgress: (done) => { seen.push(done); giveUp.abort(); } });
+    await expect(work).rejects.toThrow();
+    expect(seen).toEqual([1]);
+  });
+
+  it('is a picture of one moment, whatever is saved meanwhile', async () => {
+    const before = await contentOfDatabase();
+    let change: Promise<void> | undefined;
+    const file = await exportBackup({
+      onProgress: () => { change ??= saveRecording('letter:M', { id: 'new', bytes: bytes(4), mime: 'audio/mp4' }); },
+    });
+    await change;
+    expect(await contentOfDatabase()).not.toEqual(before);
+    await importBackup(file);
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  it('can always be read again, even if something in the storage is missing', async () => {
+    await saveProgress('gone', 'letters', progress(1));
+    await changeWithMedia(async (tx) => {
+      for (const id of ['face', 'photo', 'mmm']) await tx.objectStore('media').delete(id);
+      return [];
+    });
+    await importBackup(await exportBackup());
+    expect((await listProfiles()).map((p) => p.avatar)).toEqual(['fuchs', 'fuchs']);
+    expect((await listOwnPictures()).map((p) => p.word)).toEqual(['Auto']);
+    expect(await getRecording('letter:M')).toBeNull();
+    expect(await loadProgress('gone', 'letters')).toBeUndefined();
+    expect(await loadProgress('z', 'letters')).toEqual(progress(3));
+  });
+});
+
+describe('import', () => {
+  it('brings back everything on a new device, bit by bit', async () => {
+    const before = await contentOfDatabase();
+    const file = await exportBackup();
+    await clearDatabase();
+    await importBackup(file);
+    expect(await contentOfDatabase()).toEqual(before);
+    expect((await listProfiles()).map((p) => p.id)).toEqual(['z', 'a']);
+    const media = await (await openDatabase()).get('media', 'photo');
+    expect(media!.bytes).toBeInstanceOf(ArrayBuffer);
+  });
+
+  it('replaces everything that was there', async () => {
+    const before = await contentOfDatabase();
+    const file = await exportBackup();
+    await clearDatabase();
+    await saveProfile(child('other'));
+    await saveProgress('other', 'letters', progress(1));
+    await saveRecording('letter:B', { id: 'b', bytes: bytes(1), mime: 'audio/mp4' });
+    await importBackup(file);
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  it('works with an empty backup', async () => {
+    await clearDatabase();
+    const file = await exportBackup();
+    await fill();
+    await importBackup(file);
+    expect(await listProfiles()).toEqual([]);
+    expect(await (await openDatabase()).count('media')).toBe(0);
+    expect((await getSettings()).letterAudio).toBe('sound');
+  });
+
+  it('forgets the addresses of the old media', async () => {
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    const old = await getMediaUrl('face');
+    const file = await spoilt((json) => { json.media.find((m: Json) => m.id === 'face').data = 'QUJD'; });
+    await importBackup(file);
+    expect(revoke).toHaveBeenCalledWith(old);
+    const url = await getMediaUrl('face');
+    expect(await (await fetch(url)).text()).toBe('ABC');
+  });
+
+  it('takes over known fields only', async () => {
+    const before = await contentOfDatabase();
+    await importBackup(await spoilt((json) => {
+      json.extra = 1;
+      for (const record of [
+        json.profiles[0], json.profiles[0].avatar, json.progress[0].progress, json.settings, json.ownPictures[0], json.media[0], json.recordings[0],
+      ]) {
+        record.extra = 1;
+        Object.defineProperty(record, '__proto__', { value: { isAdmin: true }, enumerable: true });
+      }
+    }));
+    expect(await contentOfDatabase()).toEqual(before);
+    const [profile] = await listProfiles();
+    expect(Object.keys(profile).sort()).toEqual(['active', 'avatar', 'caseMode', 'id', 'name', 'standardOverrides']);
+    expect(({} as Json).isAdmin).toBeUndefined();
+  });
+
+  it('manages 150 photos of 300 KB', async () => {
+    await clearDatabase();
+    const photo = Uint8Array.from({ length: 300_000 }, (_, i) => (i * 13) & 255);
+    for (let i = 0; i < 150; i++) {
+      photo[0] = i;
+      await saveOwnPicture({ id: `own:${i}`, letter: 'A', word: 'Auto', image: { mediaId: `m${i}` } },
+        { photo: { id: `m${i}`, bytes: photo.slice().buffer, mime: 'image/jpeg' } });
+    }
+    const startedAt = performance.now();
+    const file = await exportBackup();
+    await clearDatabase();
+    await importBackup(file);
+    expect(performance.now() - startedAt).toBeLessThan(15_000);
+    expect(file.size).toBeGreaterThan(150 * 400_000);
+    const last = await (await openDatabase()).get('media', 'm149');
+    expect(Buffer.from(last!.bytes).equals(photo)).toBe(true);
+    expect(await (await openDatabase()).count('media')).toBe(150);
+  }, 60_000);
+});
+
+describe('refused, with the old data untouched:', () => {
+  async function expectRefused(file: Blob, reason: string): Promise<void> {
+    const before = await contentOfDatabase();
+    await expect(importBackup(file)).rejects.toMatchObject({ reason });
+    expect(await contentOfDatabase()).toEqual(before);
+  }
+
+  it.each([
+    ['nothing', ''], ['a text', 'Hallo'], ['a picture', '\x89PNG\r\n'], ['a list', '[]'], ['another JSON file', '{"name":"x"}'],
+    ['broken JSON of another app', '{"name":'], ['another app', '{"app":"malen","version":1}'],
+    ['the name in the wrong place', '{"__proto__":{"app":"alphabino","version":1}}'],
+  ])('%s is no backup', (_name, text) => expectRefused(toFile(text), 'foreign'));
+
+  it('a newer version, whatever else is in it', async () => {
+    await expectRefused(toFile({ app: 'alphabino', version: 2, everything: 'else' }), 'newer');
+  });
+
+  it('a file that was cut off', async () => {
+    const text = await (await exportBackup()).text();
+    await expectRefused(toFile(text.slice(0, -100)), 'damaged');
+    await expectRefused(toFile(text.slice(0, 60)), 'damaged');
+  });
+
+  it('a file the device cannot read', async () => {
+    const file = await exportBackup();
+    vi.spyOn(Blob.prototype, 'text').mockRejectedValue(new DOMException('gone', 'NotReadableError'));
+    await expectRefused(file, 'unreadable');
+  });
+
+  const long = 'x'.repeat(500);
+  const polluted = JSON.parse('{"__proto__":"de:affe"}') as Json;
+  it.each<[string, (json: Json) => void]>([
+    ['no version', (j) => { delete j.version; }],
+    ['a version that is no number', (j) => { j.version = '1'; }],
+    ['version 0', (j) => { j.version = 0; }],
+    ['no date', (j) => { delete j.createdAt; }],
+    ['an impossible date', (j) => { j.createdAt = '2026-99-99'; }],
+    ['no profiles', (j) => { delete j.profiles; }],
+    ['profiles that are no list', (j) => { j.profiles = {}; }],
+    ['a profile that is null', (j) => { j.profiles[0] = null; }],
+    ['a profile twice', (j) => { j.profiles.push(j.profiles[0]); }],
+    ['a name that is no text', (j) => { j.profiles[0].name = { toString: 1 }; }],
+    ['an empty name', (j) => { j.profiles[0].name = '  '; }],
+    ['a very long name', (j) => { j.profiles[0].name = long; }],
+    ['a very long id', (j) => { j.profiles[1].id = long; }],
+    ['an animal that is a path', (j) => { j.profiles[1].avatar = '../secret'; }],
+    ['an avatar without media', (j) => { j.profiles[0].avatar = {}; }],
+    ['an unknown way of writing', (j) => { j.profiles[0].caseMode = 'constructor'; }],
+    ['no active letter', (j) => { j.profiles[0].active = []; }],
+    ['an unknown letter', (j) => { j.profiles[0].active = ['Ä']; }],
+    ['a letter twice', (j) => { j.profiles[0].active = ['A', 'A']; }],
+    ['a harmful key among the pictures of a child', (j) => { j.profiles[0].standardOverrides = polluted; }],
+    ['a harmful key among the letters learnt', (j) => { j.progress[0].progress.states = JSON.parse('{"__proto__":{"stage":1,"lastSeen":1}}'); }],
+    ['a stage that does not exist', (j) => { j.progress[0].progress.states.A.stage = 6; }],
+    ['half a stage', (j) => { j.progress[0].progress.states.A.stage = 1.5; }],
+    ['a negative count', (j) => { j.progress[0].progress.taskCount = -1; }],
+    ['a count that is text', (j) => { j.progress[0].progress.missesInRow = '1'; }],
+    ['too many latest letters', (j) => { j.progress[0].progress.recent = ['A', 'M', 'A', 'M']; }],
+    ['unknown introduced letters', (j) => { j.progress[0].progress.introduced = ['constructor']; }],
+    ['progress of nobody', (j) => { j.progress[0].profileId = 'nobody'; }],
+    ['progress twice', (j) => { j.progress.push(j.progress[0]); }],
+    ['no settings', (j) => { delete j.settings; }],
+    ['unknown sound settings', (j) => { j.settings.letterAudio = 'loud'; }],
+    ['a harmful key among the standards', (j) => { j.settings.standards = polluted; }],
+    ['hidden pictures that are no texts', (j) => { j.settings.hidden = [1]; }],
+    ['an own picture with the id of a built-in one', (j) => { j.ownPictures[0].id = 'de:affe'; }],
+    ['an own picture twice', (j) => { j.ownPictures.push(j.ownPictures[0]); }],
+    ['a very long word', (j) => { j.ownPictures[0].word = long; }],
+    ['an own picture for no letter', (j) => { j.ownPictures[0].letter = '__proto__'; }],
+    ['a photo that is not in the file', (j) => { j.ownPictures[0].image.mediaId = 'nowhere'; }],
+    ['a recording as a photo', (j) => { j.ownPictures[0].image.mediaId = 'mmm'; }],
+    ['a recording as an avatar', (j) => { j.profiles[0].avatar.mediaId = 'mmm'; }],
+    ['a photo as a recording', (j) => { j.recordings[0].mediaId = 'photo'; }],
+    ['a recording that is not in the file', (j) => { j.recordings[0].mediaId = 'nowhere'; }],
+    ['a recording for no letter', (j) => { j.recordings[0].key = 'letter:Ä'; }],
+    ['a recording for something else', (j) => { j.recordings[0].key = '__proto__'; }],
+    ['a recording twice', (j) => { j.recordings.push(j.recordings[0]); }],
+    ['media twice', (j) => { j.media.push(j.media[0]); }],
+    ['media without content', (j) => { delete j.media[0].data; }],
+    ['media with broken content', (j) => { j.media[0].data = 'QU*D'; }],
+    ['a web page as media', (j) => { j.media[0].mime = 'text/html'; }],
+    ['a drawing that could contain scripts', (j) => { j.media[0].mime = 'image/svg+xml'; }],
+    ['the same in capitals and with an addition', (j) => { j.media[0].mime = 'IMAGE/SVG+xml;charset=utf-8'; }],
+    ['a type with line breaks', (j) => { j.media[0].mime = 'image/png\r\nx: y'; }],
+  ])('%s', async (_name, change) => expectRefused(await spoilt(change), 'damaged'));
+
+  it.each([
+    ['no space', new DOMException('full', 'QuotaExceededError'), 'no-space'],
+    ['another failure', new DOMException('broken', 'UnknownError'), 'failed'],
+  ])('%s in the middle of writing', async (_name, error, reason) => {
+    const file = await exportBackup();
+    const before = await contentOfDatabase();
+    const put = IDBObjectStore.prototype.put;
+    let count = 0;
+    const spy = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      if (++count === 6) throw error;
+      return put.apply(this, args);
+    });
+    await expect(importBackup(file)).rejects.toMatchObject({ reason });
+    spy.mockRestore();
+    expect(count).toBe(6);
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  it('no space at the very end', async () => {
+    const file = await exportBackup();
+    const before = await contentOfDatabase();
+    const put = IDBObjectStore.prototype.put;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      const request = put.apply(this, args);
+      // The browser gives up by itself, after the last answer.
+      if (this.name === 'settings') {
+        const { transaction } = this;
+        request.addEventListener('success', () => { transaction.abort(); });
+        Object.defineProperty(transaction, 'error', { value: new DOMException('full', 'QuotaExceededError') });
+      }
+      return request;
+    });
+    await expect(importBackup(file)).rejects.toMatchObject({ reason: 'no-space' });
+    vi.restoreAllMocks();
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  it('no database at all', async () => {
+    const backup = await readBackup(await exportBackup());
+    vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(() => { throw new DOMException('closed', 'InvalidStateError'); });
+    await expect(restoreBackup(backup)).rejects.toMatchObject({ reason: 'failed' });
+  });
+});
