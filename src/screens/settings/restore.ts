@@ -1,4 +1,4 @@
-import { isStorageEmpty, restoreBackup } from '../../storage/backup';
+import { countStored, restoreBackup } from '../../storage/backup';
 import { BackupError, readBackup } from '../../storage/backup-format';
 import type { Backup, BackupProblem } from '../../storage/backup-format';
 import { openDialog } from '../dialog';
@@ -8,7 +8,7 @@ import { icon } from '../icons';
 import type { IconName } from '../icons';
 import { profilesScreen } from '../profiles';
 import { answerInTime } from '../trouble';
-import { childrenText, momentText, picturesText, recordingsText } from './backup-texts';
+import { childrenText, leftoversText, momentText, picturesText, recordingsText } from './backup-texts';
 import { note } from './parts';
 
 /** For hundreds of photos on an old iPad; if it takes longer, the storage hangs. */
@@ -102,9 +102,13 @@ export function openRestore(root: HTMLElement, nav: Nav, leaving: AbortSignal): 
  * everything by it if parents say so. Warns only if there is something to lose.
  */
 export async function confirmRestore(root: HTMLElement, nav: Nav, backup: Backup): Promise<void> {
-  // In doubt with the warning.
-  const isEmpty = await answerInTime(isStorageEmpty()).catch(() => false);
+  const stored = await answerInTime(countStored()).catch(() => undefined);
   if (!root.isConnected) return;
+  const isEmpty = stored !== undefined && Object.values(stored).every((count) => count === 0);
+  // In doubt everything.
+  const loss = stored?.profiles === 0
+    ? leftoversText(stored.ownPictures, stored.recordings)
+    : 'Alles, was jetzt auf diesem Gerät ist, wird ersetzt.';
   const line = (name: IconName, text: string) => el('li', {}, icon(name), el('span', {}, text));
   const content = el('ul', { className: 'backup-content', role: 'list' },
     line('calendar', `Erstellt am ${momentText(backup.createdAt)}`),
@@ -113,7 +117,7 @@ export async function confirmRestore(root: HTMLElement, nav: Nav, backup: Backup
     line('microphone', recordingsText(backup.recordings.length)));
   const warning = el('p', { id: 'restore-warning' }, ...(isEmpty
     ? ['Auf diesem Gerät gibt es keine Kinder, Fotos oder Aufnahmen. Es geht also nichts verloren.']
-    : [el('b', {}, 'Alles, was jetzt auf diesem Gerät ist, wird ersetzt.'), ' Das lässt sich nicht rückgängig machen.']));
+    : [el('b', {}, loss), ' Das lässt sich nicht rückgängig machen.']));
   const state = el('p', { className: 'backup-state', role: 'status' });
   const bar = progressBar();
   const problem = el('p', { className: 'problem', role: 'alert' });

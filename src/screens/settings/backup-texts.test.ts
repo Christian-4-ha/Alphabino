@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { childrenText, dayText, missingText, momentText, picturesText, recordingsText, sizeText } from './backup-texts';
+import { childrenText, dayText, leftoversText, missingText, momentText, picturesText, recordingsText, sizeText } from './backup-texts';
 
 describe('texts about a backup', () => {
   it.each([
@@ -19,6 +19,12 @@ describe('texts about a backup', () => {
     expect(missingText(0)).toBe('');
     expect(missingText(1)).toMatch(/^1 Foto oder Aufnahme fehlt /);
     expect(missingText(3)).toMatch(/^3 Fotos oder Aufnahmen fehlen /);
+  });
+
+  it('name what is left on a device without children', () => {
+    expect(leftoversText(2, 1)).toBe('Eigene Fotos und Aufnahmen auf diesem Gerät werden ersetzt.');
+    expect(leftoversText(1, 0)).toBe('Eigene Fotos auf diesem Gerät werden ersetzt.');
+    expect(leftoversText(0, 3)).toBe('Aufnahmen auf diesem Gerät werden ersetzt.');
   });
 
   it('give the size roughly', () => {

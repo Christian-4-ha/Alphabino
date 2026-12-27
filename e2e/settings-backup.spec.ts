@@ -494,13 +494,14 @@ test.describe('on a device without children', () => {
     await expect(page.locator('dialog')).toHaveCount(0);
   });
 
-  test('warns if there are still own pictures of children who were deleted', async ({ page }) => {
+  test('warns if there are still photos and recordings after all children were deleted', async ({ page }) => {
     await page.goto('./');
     await expect(form(page)).toBeVisible();
-    await store(page, [{ store: 'ownPictures', value: { id: 'own:1', letter: 'W', word: 'Willi', image: { mediaId: 'photo' } } }]);
+    await store(page, [{ store: 'ownPictures', value: { id: 'own:1', letter: 'W', word: 'Willi', image: { mediaId: 'photo' } } }, { store: 'recordings', value: 'mmm', key: 'letter:M' }]);
     await restore(page).tap();
     await chooser(page).setInputFiles(file(backup()));
-    await expect(dialog(page)).toContainText('Alles, was jetzt auf diesem Gerät ist, wird ersetzt');
+    await expect(dialog(page)).toContainText('Eigene Fotos und Aufnahmen auf diesem Gerät werden ersetzt.');
+    await expect(dialog(page)).toContainText('nicht rückgängig');
     await expect(button(page, 'Alles ersetzen')).toBeVisible();
   });
 

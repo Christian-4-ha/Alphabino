@@ -97,13 +97,13 @@ export function backupFileName(date: Date): string {
   return `alphabino-sicherung-${day}.json`;
 }
 
-/** True if no child, photo, recording or own picture would be lost by restoring. */
-export async function isStorageEmpty(): Promise<boolean> {
+/** How much there is that restoring would replace. */
+export async function countStored(): Promise<{ profiles: number; ownPictures: number; recordings: number }> {
   const tx = (await openDatabase()).transaction(['profiles', 'ownPictures', 'recordings']);
-  const counts = await Promise.all([
+  const [profiles, ownPictures, recordings] = await Promise.all([
     tx.objectStore('profiles').count(), tx.objectStore('ownPictures').count(), tx.objectStore('recordings').count(),
   ]);
-  return counts.every((count) => count === 0);
+  return { profiles, ownPictures, recordings };
 }
 
 /**
