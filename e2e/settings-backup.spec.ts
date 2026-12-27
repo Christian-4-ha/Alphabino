@@ -329,6 +329,24 @@ test.describe('restoring', () => {
     await expect(alert).toHaveCount(0);
   });
 
+  test('does not blame the file when the device cannot check it', async ({ page }) => {
+    await openBackup(page);
+    await page.evaluate(() => {
+      const { parse } = JSON;
+      JSON.parse = () => {
+        JSON.parse = parse;
+        throw new RangeError('Out of memory');
+      };
+    });
+    await chooser(page).setInputFiles(file(backup()));
+    const alert = page.getByRole('alert').filter({ hasText: /./ });
+    await expect(alert).toContainText('ließ sich nicht prüfen');
+    await expect(alert).toContainText('kann trotzdem in Ordnung sein');
+    await expect(dialog(page)).toHaveCount(0);
+    await chooser(page).setInputFiles(file(backup()));
+    await expect(dialog(page)).toBeVisible();
+  });
+
   test('without enough space leaves everything as it was', async ({ page }) => {
     await openBackup(page);
     await chooser(page).setInputFiles(file(backup()));

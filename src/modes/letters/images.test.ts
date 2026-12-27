@@ -24,3 +24,17 @@ it('waits no longer than asked', async () => {
   await vi.advanceTimersByTimeAsync(1);
   expect(isReady).toBe(true);
 });
+
+it('never shows the word in place of an image, however late that fails', async () => {
+  const photo: Picture = { id: 'own:willi', letter: 'W', word: 'Willi', src: 'blob:gone' };
+  const images = createImages();
+  const ready = images.ready([photo], 500);
+  await vi.advanceTimersByTimeAsync(500);
+  await ready;
+  const image = images.of(photo);
+  image.dispatchEvent(new Event('error'));
+  expect(images.isBroken(photo)).toBe(true);
+  // Browsers draw the alternative text of a broken image.
+  expect(image.alt).toBe('');
+  expect(image.getAttribute('aria-label')).toBe('Willi');
+});

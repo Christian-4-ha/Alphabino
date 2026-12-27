@@ -108,6 +108,18 @@ describe('changing a profile', () => {
 });
 
 describe('progress', () => {
+  beforeEach(async () => { for (const id of ['a', 'b']) await saveProfile(profile(id)); });
+
+  it('of a child that was deleted meanwhile does not come back', async () => {
+    await saveProgress('a', 'letters', progress(1));
+    // Both are on their way at the same time, in this order.
+    await Promise.all([deleteProfile('a'), saveProgress('a', 'letters', progress(2))]);
+    await saveProgress('a', 'words', progress(3));
+    expect(await (await openDatabase()).count('progress')).toBe(0);
+    await saveProgress('b', 'letters', progress(4));
+    expect(await loadProgress('b', 'letters')).toEqual(progress(4));
+  });
+
   it('is deleted for one mode of one child', async () => {
     for (const [id, mode] of [['a', 'letters'], ['a', 'words'], ['b', 'letters']]) await saveProgress(id, mode, progress(1));
     await deleteProgress('a', 'letters');

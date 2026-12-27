@@ -24,7 +24,9 @@ async function toPictures(own: OwnPicture[]): Promise<Picture[]> {
 /** The pictures `profile` gets to see: built-in and own ones, without the hidden ones. */
 export async function loadLibrary(profile: Profile, content: Content): Promise<Library> {
   const [settings, own] = await Promise.all([getSettings(), listOwnPictures()]);
-  const all = [...content.pictures, ...await toPictures(own)];
+  // A hidden own picture is never needed: every letter has a built-in one as its last resort.
+  const shown = own.filter((p) => !settings.hidden.includes(p.id));
+  const all = [...content.pictures, ...await toPictures(shown)];
 
   const entries = content.letters.map((letter): [Letter, Picture[]] => {
     // Built-in pictures come first in `all`, and every letter has one.

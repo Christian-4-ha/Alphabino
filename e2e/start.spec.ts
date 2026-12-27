@@ -41,6 +41,28 @@ for (const [name, viewport] of Object.entries(sizes)) {
       await expect(page.getByRole('button', { name: 'Willi' })).toBeVisible();
     });
 
+    test('shows two and three children without scrolling', async ({ page }) => {
+      await createFirstChild(page, 'Willi');
+      for (const count of [2, 3]) {
+        await addChildren(page, [`Mia ${count}`]);
+        await page.goto('./');
+        await expect(page.locator('.child-card')).toHaveCount(count);
+        await expectFits(page);
+        await expectTapSize(page.getByRole('button'));
+      }
+    });
+
+    test('shows the name of the app while the storage has not answered', async ({ page }) => {
+      await page.addInitScript(() => {
+        IDBFactory.prototype.open = () => Object.setPrototypeOf(new EventTarget(), IDBOpenDBRequest.prototype);
+      });
+      await page.goto('./');
+      await expect(page.getByRole('heading', { name: 'Alphabino' })).toBeVisible();
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(page.getByRole('alert')).toBeVisible({ timeout: 8000 });
+      await expectFits(page);
+    });
+
     test('copes with long names and many children', async ({ page }) => {
       const long = 'Maximiliane-Alexandrinaa';
       await createFirstChild(page, long);

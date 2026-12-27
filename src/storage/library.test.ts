@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bytes, clearDatabase, putMedia } from './db.testkit';
 import { getContent } from '../content';
 import { loadLibrary } from './library';
@@ -83,5 +83,15 @@ describe('loadLibrary', () => {
   it('skips an own picture whose image is missing', async () => {
     await saveOwnPicture({ id: 'own:willi', letter: 'W', word: 'Willi', image: { mediaId: 'gone' } });
     expect(ids((await loadLibrary(child, content)).byLetter.W)).not.toContain('own:willi');
+  });
+
+  it('leaves the photo of a hidden own picture in the storage', async () => {
+    await addWilli();
+    const create = vi.spyOn(URL, 'createObjectURL');
+    await saveSettings({ ...settings, hidden: [...ids(content.pictures), 'own:willi'] });
+    // Not even as the last resort of its letter.
+    expect(ids((await loadLibrary(child, content)).byLetter.W)).toEqual(['de:wal']);
+    expect(create).not.toHaveBeenCalled();
+    create.mockRestore();
   });
 });

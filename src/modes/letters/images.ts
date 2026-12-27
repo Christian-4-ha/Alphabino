@@ -24,7 +24,8 @@ export function createImages(): Images {
   function entry(picture: Picture) {
     const existing = known.get(picture.id);
     if (existing) return existing;
-    const image = el('img', { alt: picture.word, draggable: false, decoding: 'sync' });
+    // The name is not an alternative text, which browsers draw in the box of an image that fails.
+    const image = el('img', { alt: '', ariaLabel: picture.word, draggable: false, decoding: 'sync' });
     if (isOwnPictureId(picture.id)) image.className = 'photo';
     // Not decode(), which would unpack every photo at once.
     const loaded = new Promise<void>((resolve) => {

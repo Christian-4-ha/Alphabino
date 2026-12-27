@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { child, expectFits, expectTapSize, fakeVoice, sizes, speechLog, store } from './helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
@@ -233,6 +233,19 @@ test.describe('fast taps', () => {
   });
 });
 
+test('every one of many quick answers is counted', async ({ page }) => {
+  await openLetters(page, ['W', 'M']);
+  for (let i = 0; i < 6; i++) {
+    const word = (await wordsOf(page)).includes('Wal') ? 'Wal' : 'Maus';
+    await pick(page, word).tap();
+    await next(page).tap();
+    await expect(pick(page, word === 'Wal' ? 'Maus' : 'Wal')).toBeVisible();
+  }
+  await expect.poll(async () => (await progress(page))?.taskCount).toBe(6);
+  // Both letters were right in turn, so none was lost or counted twice.
+  expect(await progress(page)).toMatchObject({ states: { W: { stage: 3 }, M: { stage: 3 } } });
+});
+
 test('never waits for the voice', async ({ page }) => {
   await fakeVoice(page, 60_000);
   await openLetters(page, ['W', 'M']);
@@ -256,8 +269,27 @@ test('the next pictures are visible at once', async ({ page }) => {
 });
 
 test.describe('when loading hangs', () => {
+  for (const [what, handle] of Object.entries({
+    'never loads': () => {},
+    'cannot be loaded': (route: Route) => route.abort(),
+  })) {
+    test(`a picture that ${what} can be tapped all the same, and shows no text`, async ({ page }) => {
+      await page.route('**/pictures/wal.svg', handle);
+      await openLetters(page, ['W']);
+      const box = pick(page, 'Wal');
+      await expectTapSize(box);
+      await expect(box.locator('img')).toHaveAttribute('alt', '');
+      await box.tap();
+      await expectSaid(page, ['Wal']);
+      await expect(found(page)).toHaveAttribute('alt', '');
+      await next(page).tap();
+      await expect(box).toBeVisible();
+    });
+  }
+
   test('pictures hold up the next letter only for a moment', async ({ page }) => {
-    await page.route('**/pictures/**', () => {});
+    // All but the picture of the child, without which the page would never count as loaded.
+    await page.route(/pictures\/(?!katze)/, () => {});
     await openLetters(page, ['W', 'M']);
     const isW = (await wordsOf(page)).includes('Wal');
     await pick(page, isW ? 'Wal' : 'Maus').tap();

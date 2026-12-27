@@ -16,27 +16,26 @@ function wordmark(): HTMLElement {
 
 /** The start of the app: every child finds itself here. Without any child it goes on to the form. */
 export const profilesScreen: Screen = (root, nav) => {
+  const bar = el('header', { className: 'bar bar--start' }, wordmark());
+  root.append(bar);
   answerInTime(listProfiles()).then(
     (profiles) => {
       if (profiles.length === 0) nav.go(firstChildScreen);
-      else showProfiles(root, nav, profiles);
+      else showProfiles(root, bar, nav, profiles);
     },
-    () => root.append(el('div', { className: 'stage' }, troubleMessage())),
+    () => root.replaceChildren(el('div', { className: 'stage' }, troubleMessage())),
   );
   return () => {};
 };
 
-function showProfiles(root: HTMLElement, nav: Nav, profiles: Profile[]): void {
+function showProfiles(root: HTMLElement, bar: HTMLElement, nav: Nav, profiles: Profile[]): void {
   const cards = profiles.map((profile) => button(
     { className: 'child-card block', onTap: () => nav.go(menuScreen(profile)) },
     avatarImage(profile.avatar),
     el('span', { className: profile.name.length > 10 ? 'child-card__name child-card__name--long' : 'child-card__name' }, profile.name),
   ));
-  root.append(
-    el('header', { className: 'bar' },
-      wordmark(), iconButton('settings', 'Einstellungen', () => nav.go(settingsScreen(profilesScreen)))),
-    el('div', { className: 'stage' }, el('div', { className: 'children' }, ...cards)),
-  );
+  bar.append(iconButton('settings', 'Einstellungen', () => nav.go(settingsScreen(profilesScreen))));
+  root.append(el('div', { className: 'stage' }, el('div', { className: 'children' }, ...cards)));
 }
 
 /** First start: parents enter the first child without passing the gate of the settings. */

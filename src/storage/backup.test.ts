@@ -109,7 +109,7 @@ describe('export', () => {
   });
 
   it('can always be read again, even if something in the storage is missing', async () => {
-    await saveProgress('gone', 'letters', progress(1));
+    await (await openDatabase()).put('progress', progress(1), ['gone', 'letters']);
     await changeWithMedia(async (tx) => {
       for (const id of ['face', 'photo', 'mmm']) await tx.objectStore('media').delete(id);
       return [];
