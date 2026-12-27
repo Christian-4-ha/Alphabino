@@ -16,9 +16,11 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 ## Ton
 
 - [ ] „Einstellungen“ → „Ton“ meldet eine deutsche Stimme, und „Stimme ausprobieren“ klingt deutsch.
-- [ ] Einzelne Buchstaben sind verständlich, vor allem C, Q, V, W, X, Y und Z.
+- [ ] Unter „Buchstaben“ alle 26 Laute mit „Anhören“ prüfen, vor allem B, D, G, K, P, T, Q, W, X und Z.
+- [ ] Im Spiel kommt der Laut sofort nach dem Tippen auf den linken Lautsprecher, nicht der Name („sss“, nicht „Es“).
+      Mit „Ton“ → „Buchstabenname“ ist es der Name.
 - [ ] Schon das erste Antippen nach dem Start ist zu hören: Kind wählen, dann „Buchstaben lernen“.
-- [ ] Der erste Buchstabe kommt nach dem Namen des Spiels und schneidet ihn nicht ab.
+- [ ] Nach dem Namen des Spiels bleibt es still, auch bei jedem neuen Buchstaben.
 - [ ] Zum Home-Bildschirm wechseln, eine Minute warten, zurückkehren: Der Ton geht noch.
 - [ ] Schnell auf mehrere Bilder tippen: Nichts hängt, zuletzt ist das letzte Bild zu hören.
 - [ ] Mit Stummschalter oder Lautlos-Modus: aufschreiben, ob Stimme und eigene Aufnahmen zu hören sind.
@@ -57,7 +59,7 @@ Einschalten unter „Einstellungen“ → „Bedienungshilfen“ → „VoiceOve
 
 - [ ] Alphabino einmal mit Internet öffnen und eine Minute warten. Flugmodus einschalten, WLAN ausschalten, App ganz
       schließen und neu öffnen.
-- [ ] Mehrere Aufgaben lösen: Alle Bilder erscheinen, und die Stimme spricht.
+- [ ] Mehrere Aufgaben lösen: Alle Bilder erscheinen, die Stimme spricht, und der linke Lautsprecher spielt die Laute.
 - [ ] „Über die App“ → „Lizenz der Bilder“ öffnet sich.
 
 ## Sicherung

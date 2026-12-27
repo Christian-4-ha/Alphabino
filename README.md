@@ -2,12 +2,13 @@
 
 <img src="public/icons/icon-192.png" width="96" height="96" alt="App-Symbol: ein roter Buchstabenwürfel mit dem A" />
 
-Alphabino hilft Kindern, Buchstaben zu lernen, bevor sie lesen können. Das Kind sieht und hört einen Buchstaben und sucht
-unter vier Bildern das, das damit anfängt. Was noch schwerfällt, kommt öfter dran, und regelmäßig ist etwas dabei, das
+Alphabino hilft Kindern, Buchstaben zu lernen, bevor sie lesen können. Das Kind sieht einen Buchstaben und sucht unter vier
+Bildern das, das damit anfängt. Tippt es auf den Lautsprecher, hört es den Laut, also „sss“ statt „Es“. Was noch schwerfällt, kommt öfter dran, und regelmäßig ist etwas dabei, das
 schon sicher klappt.
 
 - Für iPad und iPhone im Querformat, nach dem ersten Öffnen auch ohne Internet
 - Mehrere Kinder, jedes mit eigenem Lernstand
+- Große, kleine oder beide Buchstaben auf Schreiblinien, im Spiel umschaltbar mit „A“ und „a“
 - Eigene Fotos und Aufnahmen: Wer Opa Willi kennt, kennt das W
 - Keine Werbung, keine Kosten, keine Anmeldung
 
@@ -30,8 +31,9 @@ jeder Internetseite sieht der Anbieter dabei die Internetadresse des Geräts.
 **Erst installieren, dann Kinder und Fotos anlegen:** Der Browser und die installierte App haben getrennte Daten. Was
 schon im Browser angelegt ist, lässt sich mit einer Sicherung mitnehmen.
 
-Zum Sprechen nutzt Alphabino die Stimme des Geräts. Fehlt eine deutsche, steht unter „Einstellungen“ → „Ton“, wie man
-sie lädt. Am schönsten klingen die Laute, wenn Eltern sie unter „Buchstaben“ selbst aufnehmen.
+Die Laute der Buchstaben sind dabei. Unter „Einstellungen“ → „Buchstaben“ können Eltern sie anhören und durch eigene
+Aufnahmen ersetzen. Wörter spricht Alphabino mit der Stimme des Geräts. Fehlt eine deutsche, steht unter
+„Einstellungen“ → „Ton“, wie man sie lädt.
 
 ## Neue Versionen
 
@@ -69,6 +71,10 @@ Nötig ist Node.js 22 (ab 22.22.2), 24 (ab 24.15) oder 26 und neuer.
 | `npm run pictures` | Bilder aus Noto Emoji neu schreiben |
 | `npm run icons` | App-Symbole neu zeichnen |
 
+Die mitgelieferten Laute liegen in `public/sounds/de` und entstanden von Hand mit
+[`scripts/make-letter-sounds.py`](scripts/make-letter-sounds.py). Wer einen besseren hat, ersetzt die Datei unter gleichem
+Namen.
+
 GitHub Actions testet jeden Push und jeden Pull Request in Chromium und WebKit. Was auf `main` landet, wird nach den Tests
 auf GitHub Pages veröffentlicht. Dafür muss im Repository unter „Settings“ → „Pages“ als Quelle „GitHub Actions“
 eingestellt sein.
@@ -78,11 +84,14 @@ liegen in [`docs/superpowers`](docs/superpowers).
 
 Fotos und Aufnahmen gehören nie ins Repository, auch nicht für Tests.
 
-## Lizenzen von Bildern und Schrift
+## Lizenzen von Bildern, Schrift und Lauten
 
 - Die meisten Bilder sind [Noto Emoji](https://github.com/googlefonts/noto-emoji) von Google, Apache License 2.0. Einige
   sind für Alphabino gezeichnet. Näheres in [`public/licenses/noto-emoji.txt`](public/licenses/noto-emoji.txt).
 - Die Schrift [Andika](https://software.sil.org/andika/) ist von SIL International, SIL Open Font License 1.1, siehe
   [`public/licenses/andika.txt`](public/licenses/andika.txt).
+- Die Laute sind künstlich erzeugt: mit der Stimme „Thorsten“ aus dem Datensatz
+  [Thorsten-Voice](https://github.com/thorstenMueller/Thorsten-Voice) von Thorsten Müller (CC0) und der Sprachsynthese
+  Piper. Näheres in [`public/licenses/letter-sounds.txt`](public/licenses/letter-sounds.txt).
 
-Beide Texte sind auch in der App unter „Über die App“ zu lesen.
+Alle Texte sind auch in der App unter „Über die App“ zu lesen.
