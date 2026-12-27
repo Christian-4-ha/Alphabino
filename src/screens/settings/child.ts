@@ -1,6 +1,7 @@
 import { getContent } from '../../content';
+import type { Letter } from '../../content';
 import type { Progress } from '../../learning/progress';
-import { MODE_ID } from '../../modes/letters/screen';
+import { MODE_ID } from '../../modes/letters/id';
 import { changeProfile, deleteProfile, listProfiles } from '../../storage/profiles';
 import type { Profile } from '../../storage/profiles';
 import { deleteProgress, loadProgress } from '../../storage/progress';
@@ -16,6 +17,7 @@ import { withLetter } from './letter-lists';
 import { settingsPage } from './page';
 import type { Page } from './page';
 import { progressOverview } from './progress-overview';
+import { keepStored } from './stored-state';
 
 /** Everything to be set for one child. */
 export const childScreen = (id: string): Screen => settingsPage('children', (page) => {
@@ -40,13 +42,14 @@ function showChild({ content, root, nav }: Page, child: Profile, progress: Progr
     if (isDeleted) nav.go(childrenScreen);
   }
 
+  const progressPart = progressCard(root, child, progress);
   content.append(
     el('header', { className: 'page-head' },
       avatarImage(child.avatar),
       el('h2', {}, child.name),
       button({ className: 'button', onTap: () => nav.go(childFormScreen(child)) }, icon('pencil'), 'Name und Bild ändern')),
-    ...letterSettings(child),
-    progressCard(root, child, progress),
+    ...letterSettings(child, progressPart.showActive),
+    progressPart.card,
     button({ className: 'button button--danger', onTap: () => void remove() }, icon('trash'), 'Kind löschen'),
   );
 }
@@ -66,11 +69,17 @@ function group(headingId: string, className: string, ...children: Node[]): HTMLE
   return fieldset;
 }
 
-/** The way of writing and the active letters. Every change is saved at once. */
-function letterSettings(child: Profile): HTMLElement[] {
+async function readProfile(id: string): Promise<Profile> {
+  const profile = (await listProfiles()).find((p) => p.id === id);
+  if (!profile) throw new Error(`Unknown profile: ${id}`);
+  return profile;
+}
+
+/** The way of writing and the active letters. Every change is saved at once; `onActive` hears of the letters stored then. */
+function letterSettings(child: Profile, onActive: (active: Letter[]) => void): HTMLElement[] {
   const { letters } = getContent('de');
-  let stored = child;
-  let pending = 0;
+  const state = keepStored(child, () => readProfile(child.id), show);
+  const save = (note: HTMLElement, change: (newest: Profile) => Profile) => state.save(note, () => changeProfile(child.id, change));
 
   const caseNote = el('p', { className: 'note', role: 'alert' });
   const radios = caseModes.map(({ mode, name }) => el('input', {
@@ -79,14 +88,19 @@ function letterSettings(child: Profile): HTMLElement[] {
   }));
 
   const lettersNote = el('p', { className: 'note', role: 'alert' });
+  const lastLetterNote = el('p', { className: 'note', role: 'alert' });
+  /** The latest change of the letters tried to switch off the last one. */
+  let isRefused = false;
   const boxes = letters.map((letter) => {
     const box = el('input', { type: 'checkbox', value: letter, ariaLabel: letter });
-    box.onchange = async () => {
+    box.onchange = () => {
       const isOn = box.checked;
-      const saved = await save(lettersNote, (newest) => ({ ...newest, active: withLetter(newest.active, letter, isOn, letters) }));
-      if (!isOn && saved?.active.includes(letter)) {
-        lettersNote.textContent = 'Mindestens ein Buchstabe bleibt aktiv, sonst gibt es nichts zu üben.';
-      }
+      lastLetterNote.textContent = '';
+      void save(lettersNote, (newest) => {
+        const active = withLetter(newest.active, letter, isOn, letters);
+        isRefused = !isOn && active.includes(letter);
+        return { ...newest, active };
+      });
     };
     return box;
   });
@@ -96,30 +110,16 @@ function letterSettings(child: Profile): HTMLElement[] {
   );
 
   /** The controls show what is stored. */
-  function show(): void {
+  function show(stored: Profile): void {
     radios.forEach((radio) => { radio.checked = radio.value === stored.caseMode; });
     boxes.forEach((box, i) => { box.checked = stored.active.includes(letters[i]); });
     count.textContent = `${stored.active.length} von ${letters.length}`;
+    lastLetterNote.textContent = isRefused && stored.active.length === 1
+      ? 'Mindestens ein Buchstabe bleibt aktiv, sonst gibt es nichts zu üben.' : '';
+    onActive(stored.active);
   }
 
-  /** Bases `change` on the newest state, so fast changes add up. Returns what is stored then, or nothing after a failure. */
-  async function save(note: HTMLElement, change: (newest: Profile) => Profile): Promise<Profile | undefined> {
-    note.textContent = '';
-    pending++;
-    try {
-      stored = await answerInTime(changeProfile(child.id, change));
-      return stored;
-    } catch {
-      note.textContent = 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.';
-      return undefined;
-    } finally {
-      pending--;
-      // Not in between, which would take back the taps that are still being saved.
-      if (pending === 0) show();
-    }
-  }
-
-  show();
+  show(child);
   return [
     card('case-title', 'Schreibweise', [],
       group('case-title', 'case-modes', ...caseModes.map(({ name, example }, i) => el('label', { className: 'case-mode' },
@@ -129,12 +129,16 @@ function letterSettings(child: Profile): HTMLElement[] {
     card('letters-title', 'Aktive Buchstaben', [count, all],
       group('letters-title', 'letter-toggles', ...letters.map((letter, i) => el('label', { className: 'letter-toggle' },
         boxes[i], el('span', { ariaHidden: 'true' }, letter), icon('check')))),
-      lettersNote),
+      lettersNote, lastLetterNote),
   ];
 }
 
-function progressCard(root: HTMLElement, child: Profile, progress: Progress | undefined): HTMLElement {
+function progressCard(
+  root: HTMLElement, child: Profile, progress: Progress | undefined,
+): { card: HTMLElement; showActive(active: Letter[]): void } {
   const { letters } = getContent('de');
+  let current = progress;
+  let { active } = child;
   const body = el('div', { className: 'progress' });
   const section = card('progress-title', 'Lernstand', [], body);
 
@@ -146,18 +150,24 @@ function progressCard(root: HTMLElement, child: Profile, progress: Progress | un
       act: () => deleteProgress(child.id, MODE_ID),
     });
     if (!isReset) return;
-    show(undefined);
+    current = undefined;
+    show();
     // The button that had the focus is gone.
     const heading = section.querySelector('h3')!;
     heading.tabIndex = -1;
     heading.focus();
   }
 
-  function show(current: Progress | undefined): void {
-    body.replaceChildren(...progressOverview(letters, current));
+  function show(): void {
+    body.replaceChildren(...progressOverview(letters, current, active));
     if (current) body.append(button({ className: 'button button--danger', onTap: () => void reset() }, icon('reset'), 'Lernstand zurücksetzen'));
   }
 
-  show(progress);
-  return section;
+  return {
+    card: section,
+    showActive(newest) {
+      active = newest;
+      show();
+    },
+  };
 }

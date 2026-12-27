@@ -10,11 +10,10 @@ import { loadProgress, saveProgress } from '../../storage/progress';
 import { createBoard } from './board';
 import { createGame } from './game';
 import type { Game } from './game';
+import { MODE_ID } from './id';
 import { createImages, withoutBroken } from './images';
 import type { Images } from './images';
 import { letterFontReady } from './letter-card';
-
-export const MODE_ID = 'letters';
 
 /** No taps count while the board changes, so a double tap counts once. Matches the animations in the style sheet. */
 const CHANGE_MS = 450;

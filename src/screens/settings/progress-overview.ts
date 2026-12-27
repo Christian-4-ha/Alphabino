@@ -19,18 +19,19 @@ function dots(stage: Stage): HTMLElement {
     ...Array.from({ length: STAGES }, (_, i) => el('span', { className: i < stage ? 'is-reached' : '' })));
 }
 
-function tile(key: keyof LetterGroups, { letter, stage }: LetterStage): HTMLElement {
-  const item = el('li', { className: `stage-tile stage-tile--${key}` }, letter);
+function tile(key: keyof LetterGroups, { letter, stage }: LetterStage, isOff: boolean): HTMLElement {
+  const item = el('li', { className: `stage-tile stage-tile--${key}` }, el('span', { className: 'stage-tile__letter' }, letter));
+  if (isOff) item.firstElementChild!.append(icon('off'), el('span', { className: 'visually-hidden' }, ' ausgeschaltet'));
   if (key !== 'waiting') item.append(el('span', { className: 'visually-hidden' }, `, Stufe ${stage} von ${STAGES}`), dots(stage));
   return item;
 }
 
-/** Where a child stands with each of `letters`, as three groups. */
-export function progressOverview(letters: Letter[], progress: Progress | undefined): HTMLElement[] {
+/** Where a child stands with each of `letters`, as three groups. Marks those that are not `active`. */
+export function progressOverview(letters: Letter[], progress: Progress | undefined, active: Letter[]): HTMLElement[] {
   const grouped = groupLetters(letters, progress);
   const rows = groups.map(({ key, name, icon: iconName, empty }) => {
     const members = grouped[key];
-    const list = el('ul', { className: 'stage-tiles', role: 'list', ariaLabel: name }, ...members.map((m) => tile(key, m)));
+    const list = el('ul', { className: 'stage-tiles', role: 'list', ariaLabel: name }, ...members.map((m) => tile(key, m, !active.includes(m.letter))));
     return el('div', { className: 'stage-group' },
       el('p', { className: 'stage-group__name' }, icon(iconName), el('span', {}, name, ' ', el('b', {}, String(members.length)))),
       members.length > 0 ? list : el('p', { className: 'card__hint' }, empty));
@@ -38,5 +39,8 @@ export function progressOverview(letters: Letter[], progress: Progress | undefin
   const hint = progress
     ? 'Auf Anhieb richtig bringt einen Punkt, sonst geht einer verloren. Ab vier Punkten gilt ein Buchstabe als sicher.'
     : 'Noch nicht gespielt. Hier siehst du später, welche Buchstaben schon sitzen.';
-  return [el('p', { className: 'card__hint' }, hint), ...rows];
+  const legend = letters.every((letter) => active.includes(letter)) ? [] : [
+    el('p', { className: 'card__hint stage-legend' }, icon('off'), 'Gerade ausgeschaltet, kommt nicht dran'),
+  ];
+  return [el('p', { className: 'card__hint' }, hint), ...rows, ...legend];
 }

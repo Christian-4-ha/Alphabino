@@ -997,6 +997,10 @@ button.block:active {
   display: flex;
   flex-direction: column;
   gap: var(--space-s);
+  /* Room for the rings around what has the focus, without moving the content. */
+  margin: 0 -8px;
+  padding-left: 8px;
+  padding-right: 8px;
 }
 
 .settings__side .button {
@@ -1261,6 +1265,19 @@ button.block:active {
   color: var(--ink-soft);
   font-size: 1.1rem;
   font-weight: 400;
+}
+
+.stage-tile__letter,
+.stage-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.stage-tile__letter .icon,
+.stage-legend .icon {
+  width: 1.1rem;
+  height: 1.1rem;
 }
 
 .dots {

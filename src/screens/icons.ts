@@ -20,6 +20,7 @@ const shapes = {
   backspace: '<path d="M8.500 5.500H20v13H8.500L3 12z"/><path d="M11.500 9.500l5 5M16.500 9.500l-5 5"/>',
   reset: '<path d="M5.500 9.500A7.300 7.300 0 1 1 5 14"/><path d="M5 4.500v5h5"/>',
   practise: '<path d="M4 18.500l5-5.500 4 3 7-9"/><path d="M15 7h5v5"/>',
+  off: '<circle cx="12" cy="12" r="8"/><path d="M6.500 17.500l11-11"/>',
   waiting: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 4.200"/>',
 };
 

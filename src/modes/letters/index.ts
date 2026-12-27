@@ -1,5 +1,6 @@
 import { registerMode } from '../registry';
-import { lettersScreen, MODE_ID } from './screen';
+import { MODE_ID } from './id';
+import { lettersScreen } from './screen';
 
 const block = (x: number, y: number, tilt: number, colour: string, text: string, letter: string) => `
   <g transform="translate(${x} ${y}) rotate(${tilt} 45 45)">

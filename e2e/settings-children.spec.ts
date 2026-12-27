@@ -58,6 +58,25 @@ const failWrites = (page: Page, times = 1) => page.evaluate((count) => {
   }
 }, times);
 
+/** Keeps the storage busy, so that nothing is read or written until the returned function is called. */
+async function blockStorage(page: Page): Promise<() => Promise<void>> {
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const request = indexedDB.open('alphabino');
+    request.onsuccess = () => {
+      const db = request.result;
+      const tx = db.transaction(db.objectStoreNames, 'readwrite');
+      Object.assign(window, { isBlocked: true });
+      const spin = () => {
+        if ((window as unknown as { isBlocked: boolean }).isBlocked) tx.objectStore('settings').get('none').onsuccess = spin;
+        else db.close();
+      };
+      spin();
+      resolve();
+    };
+  }));
+  return () => page.evaluate(() => { Object.assign(window, { isBlocked: false }); });
+}
+
 test.describe('gate', () => {
   test('a wrong result does not open it and brings another exercise', async ({ page }) => {
     await createFirstChild(page, 'Willi');
@@ -200,6 +219,20 @@ test.describe('children', () => {
     await expect(page.getByText('Noch kein Kind angelegt')).toBeVisible();
   });
 
+  test('a deletion that lands after the time limit is noticed, even when parents gave up', async ({ page }) => {
+    await start(page, [child('Willi'), child('Frieda')]);
+    await row(page, 'Willi').tap();
+    await button(page, 'Kind löschen').tap();
+    const release = await blockStorage(page);
+    await button(page, 'Löschen').tap();
+    await expect(dialog(page).getByRole('alert')).toContainText('nicht geklappt', { timeout: 8_000 });
+    await button(page, 'Abbrechen').tap();
+    await expect(page.getByRole('heading', { name: 'Willi' })).toBeVisible();
+    await release();
+    await expect(row(page, 'Frieda')).toBeVisible();
+    await expect(row(page, 'Willi')).toHaveCount(0);
+  });
+
   test('a fast double tap on delete does not confirm as well', async ({ page }) => {
     await openWilli(page);
     await button(page, 'Kind löschen').tap();
@@ -289,6 +322,27 @@ test.describe('letters of a child', () => {
     expect((await profiles(page))[0].active).toEqual(['B']);
   });
 
+  test('the explanation goes when another letter is switched on at the same time', async ({ page }) => {
+    await openWilli(page, { active: ['A'] });
+    await page.evaluate(() => {
+      for (const name of ['A', 'B']) document.querySelector<HTMLInputElement>(`input[value="${name}"]`)!.click();
+    });
+    await expect(page.getByText('2 von 26')).toBeVisible();
+    await expect(page.getByText('Mindestens ein Buchstabe')).toHaveCount(0);
+  });
+
+  test('a change that lands after the time limit is shown', async ({ page }) => {
+    await openWilli(page, { active: ['A', 'B'] });
+    const release = await blockStorage(page);
+    await letter(page, 'A').tap();
+    await expect(page.getByRole('alert').filter({ hasText: 'nicht geklappt' })).toBeVisible({ timeout: 8_000 });
+    await expect(letter(page, 'A')).toBeChecked();
+    await release();
+    await expect(letter(page, 'A')).not.toBeChecked();
+    await expect(page.getByText('1 von 26')).toBeVisible();
+    await expect(page.getByText('nicht geklappt')).toHaveCount(0);
+  });
+
   test('a failed change says so and goes back to what is stored', async ({ page }) => {
     await openWilli(page, { active: ['A', 'B'], caseMode: 'lower' });
     await failWrites(page);
@@ -317,6 +371,19 @@ test.describe('progress', () => {
     await expect(group(page, 'Wird geübt').getByRole('listitem')).toHaveText([/^I/, /^L/, /^O/, /^S/]);
     await expect(group(page, 'Noch nicht eingeführt').getByRole('listitem')).toHaveCount(20);
     await expect(group(page, 'Wird geübt').getByRole('listitem').nth(1)).toContainText('Stufe 2 von 5');
+  });
+
+  test('marks letters that are switched off, and follows the switches', async ({ page }) => {
+    await openWilli(page, { active: ['A', 'L'] }, progress);
+    const tile = (name: string, at: number) => group(page, name).getByRole('listitem').nth(at);
+    await expect(tile('Sicher', 0)).not.toContainText('ausgeschaltet');
+    await expect(tile('Sicher', 1)).toContainText('ausgeschaltet');
+    await expect(tile('Sicher', 1).locator('svg')).toBeVisible();
+    await expect(tile('Noch nicht eingeführt', 0)).toContainText('ausgeschaltet');
+    await letter(page, 'M').tap();
+    await expect(tile('Sicher', 1)).not.toContainText('ausgeschaltet');
+    await button(page, 'Alle').tap();
+    await expect(page.getByRole('region', { name: 'Lernstand' }).getByText(/ausgeschaltet/)).toHaveCount(0);
   });
 
   test('is reset after a confirmation', async ({ page }) => {
@@ -407,6 +474,14 @@ for (const [name, viewport] of Object.entries(sizes)) {
       await row(page, 'Kind 6').scrollIntoViewIfNeeded();
       await expect(row(page, 'Kind 6')).toBeInViewport({ ratio: 1 });
       await expect(button(page, 'Fertig')).toBeInViewport({ ratio: 1 });
+
+      // The ring around the focus: 4 px, 3 px away.
+      const clipped = await page.evaluate(() => {
+        const side = document.querySelector('.settings__side')!.getBoundingClientRect();
+        return [...document.querySelectorAll('.settings__side button')].map((b) => b.getBoundingClientRect())
+          .filter((r) => r.left - 7 < side.left || r.right + 7 > side.right || r.top - 7 < side.top).length;
+      });
+      expect(clipped).toBe(0);
 
       await row(page, long).tap();
       await expect(page.getByRole('heading', { name: long })).toBeVisible();
