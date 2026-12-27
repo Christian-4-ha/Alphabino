@@ -3,6 +3,8 @@ import { button, el } from './dom';
 /** Now and then Safari's database gives no answer at all. */
 const ANSWER_LIMIT_MS = 5_000;
 
+export const SAVE_PROBLEM = 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.';
+
 /** `answer` of the storage, but rejects if it takes too long. */
 export function answerInTime<T>(answer: Promise<T>): Promise<T> {
   return new Promise((resolve, reject) => {

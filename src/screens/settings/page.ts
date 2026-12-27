@@ -11,6 +11,8 @@ export interface Page {
   /** The whole screen, for dialogs. */
   root: HTMLElement;
   nav: Nav;
+  /** Aborted when the page is left. */
+  leaving: AbortSignal;
 }
 
 /**
@@ -35,6 +37,11 @@ export function settingsPage(sectionId: string, draw: (page: Page) => (() => voi
         el('nav', { ariaLabel: 'Bereiche' }, ...entries)),
       content,
     );
-    return draw({ content, root, nav }) ?? (() => {});
+    const leaving = new AbortController();
+    const cleanUp = draw({ content, root, nav, leaving: leaving.signal });
+    return () => {
+      leaving.abort();
+      cleanUp?.();
+    };
   };
 }

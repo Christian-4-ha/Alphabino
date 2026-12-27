@@ -2,6 +2,41 @@ import { button, el } from './dom';
 import { pauseTaps } from './tap-pause';
 import { answerInTime } from './trouble';
 
+export interface DialogOptions {
+  title: string;
+  /** Stands in one line with the title. */
+  beside?: Node[];
+  className?: string;
+  /** For a warning that needs an answer. */
+  isAlert?: boolean;
+  /** False while Escape must not close it. */
+  mayCancel?(): boolean;
+  onClose?(): void;
+}
+
+/** Opens a dialog inside of `host`, the root of the screen, over everything else. It removes itself when it is closed. */
+export function openDialog(
+  host: HTMLElement,
+  { title, beside = [], className = '', isAlert = false, mayCancel = () => true, onClose = () => {} }: DialogOptions,
+  ...children: Node[]
+): HTMLDialogElement {
+  const heading = el('h2', { id: 'dialog-title' }, title);
+  const dialog = el('dialog', {
+    className: `dialog ${className}`,
+    oncancel: (event) => { if (!mayCancel()) event.preventDefault(); },
+    onclose: () => {
+      dialog.remove();
+      onClose();
+    },
+  }, beside.length > 0 ? el('header', { className: 'card__head' }, heading, ...beside) : heading, ...children);
+  if (isAlert) dialog.setAttribute('role', 'alertdialog');
+  dialog.setAttribute('aria-labelledby', heading.id);
+  host.append(dialog);
+  dialog.showModal();
+  pauseTaps(dialog);
+  return dialog;
+}
+
 export interface Confirmation {
   /** The question, for example "Willi löschen?". */
   title: string;
@@ -44,26 +79,19 @@ export function askToConfirm(host: HTMLElement, { title, text, confirm, act }: C
       }
     }
 
-    const dialog = el('dialog', {
-      className: 'dialog',
-      oncancel: (event) => { if (go.disabled) event.preventDefault(); },
-      onclose: () => {
-        dialog.remove();
+    const dialog = openDialog(host, {
+      title,
+      isAlert: true,
+      mayCancel: () => !go.disabled,
+      onClose() {
         if (isDone) resolve(true);
         else void Promise.allSettled(attempts).then(() => resolve(isDone));
       },
     },
-    el('h2', { id: 'dialog-title' }, title),
     el('p', { id: 'dialog-text' }, text),
     problem,
     el('div', { className: 'dialog__buttons' }, cancel, go));
-    dialog.setAttribute('role', 'alertdialog');
-    dialog.setAttribute('aria-labelledby', 'dialog-title');
     dialog.setAttribute('aria-describedby', 'dialog-text');
-
-    host.append(dialog);
-    dialog.showModal();
-    pauseTaps(dialog);
     cancel.focus();
   });
 }

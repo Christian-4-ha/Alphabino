@@ -3,14 +3,13 @@ import type { Page } from '@playwright/test';
 import {
   child, createFirstChild, enterResult, exercise, expectFits, expectTapSize, factors, openSettings, sizes, store,
 } from './helpers';
+import {
+  blockStorage, button, dialog, expectReadable, failWrites, profiles, read, row, start, targets,
+} from './settings-helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
 
-const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-/** The row of a child shows a summary as well. */
-const row = (page: Page, name: string) => page.getByRole('listitem').getByRole('button', { name });
 const letter = (page: Page, name: string) => page.getByRole('group', { name: 'Aktive Buchstaben' }).getByRole('checkbox', { name, exact: true });
-const dialog = (page: Page) => page.getByRole('alertdialog');
 const letterCard = (page: Page) => page.getByRole('img', { name: /^Buchstabe / });
 
 const progress = {
@@ -20,61 +19,10 @@ const progress = {
   introduced: ['M', 'A', 'L', 'O', 'S', 'I'], taskCount: 20, missesInRow: 0, recent: ['L', 'A', 'M'],
 };
 
-interface Stored { name: string; avatar: unknown; caseMode: string; active: string[] }
-const read = <T>(page: Page, name: string) => page.evaluate((storeName) => new Promise<unknown[]>((resolve) => {
-  const request = indexedDB.open('alphabino');
-  request.onsuccess = () => {
-    const all = request.result.transaction(storeName).objectStore(storeName).getAll();
-    all.onsuccess = () => { request.result.close(); resolve(all.result); };
-  };
-}), name) as Promise<T[]>;
-const profiles = (page: Page) => read<Stored>(page, 'profiles');
-
-/** Starts with the children given and goes through the gate. */
-async function start(page: Page, children: object[], letterProgress?: object): Promise<void> {
-  await page.goto('./');
-  await expect(page.getByLabel('Name des Kindes')).toBeVisible();
-  await store(page, children.map((value) => ({ store: 'profiles', value })));
-  if (letterProgress) await store(page, [{ store: 'progress', value: letterProgress, key: ['Willi', 'letters'] }]);
-  await page.goto('./');
-  await openSettings(page);
-}
-
 async function openWilli(page: Page, over: object = {}, letterProgress?: object): Promise<void> {
   await start(page, [child('Willi', over)], letterProgress);
   await row(page, 'Willi').tap();
   await expect(page.getByRole('heading', { name: 'Willi' })).toBeVisible();
-}
-
-/** The next writing `times` into the storage fails. */
-const failWrites = (page: Page, times = 1) => page.evaluate((count) => {
-  let rest = count;
-  for (const method of ['put', 'delete'] as const) {
-    const original = IDBObjectStore.prototype[method];
-    IDBObjectStore.prototype[method] = function (this: IDBObjectStore, ...args: unknown[]) {
-      if (rest-- > 0) throw new DOMException('full', 'QuotaExceededError');
-      return Reflect.apply(original, this, args);
-    } as never;
-  }
-}, times);
-
-/** Keeps the storage busy, so that nothing is read or written until the returned function is called. */
-async function blockStorage(page: Page): Promise<() => Promise<void>> {
-  await page.evaluate(() => new Promise<void>((resolve) => {
-    const request = indexedDB.open('alphabino');
-    request.onsuccess = () => {
-      const db = request.result;
-      const tx = db.transaction(db.objectStoreNames, 'readwrite');
-      Object.assign(window, { isBlocked: true });
-      const spin = () => {
-        if ((window as unknown as { isBlocked: boolean }).isBlocked) tx.objectStore('settings').get('none').onsuccess = spin;
-        else db.close();
-      };
-      spin();
-      resolve();
-    };
-  }));
-  return () => page.evaluate(() => { Object.assign(window, { isBlocked: false }); });
 }
 
 test.describe('gate', () => {
@@ -429,26 +377,6 @@ for (const [name, viewport] of Object.entries(sizes)) {
         await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
       });
     }
-
-    /** Lists may scroll up and down, but nothing sticks out sideways and no text is small. */
-    async function expectReadable(page: Page): Promise<void> {
-      const problems = await page.evaluate(() => {
-        const found: string[] = [];
-        for (const node of document.querySelectorAll('.screen *')) {
-          if (node.closest('.visually-hidden, svg') || !node.checkVisibility()) continue;
-          const r = node.getBoundingClientRect();
-          if (r.left < -0.5 || r.right > innerWidth + 0.5) found.push(`${node.className} sticks out`);
-          const hasText = [...node.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.textContent!.trim() !== '');
-          if (hasText && parseFloat(getComputedStyle(node).fontSize) < 16) found.push(`${node.className} is small`);
-        }
-        for (const node of document.querySelectorAll('.settings, .settings__content')) {
-          if (node.scrollWidth > node.clientWidth) found.push(`${node.className} scrolls sideways`);
-        }
-        return found;
-      });
-      expect(problems).toEqual([]);
-    }
-    const targets = (page: Page) => page.getByRole('button').or(page.getByRole('radio')).or(page.getByRole('checkbox'));
 
     test('everything can be read and tapped', async ({ page }) => {
       await page.goto('./');

@@ -17,7 +17,7 @@ export async function createFirstChild(page: Page, name: string, animal = 'Fuchs
 }
 
 interface Entry {
-  store: 'profiles' | 'ownPictures' | 'media' | 'settings' | 'progress';
+  store: 'profiles' | 'ownPictures' | 'media' | 'settings' | 'progress' | 'recordings';
   value: unknown;
   key?: string | number | string[];
 }

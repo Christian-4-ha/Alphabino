@@ -21,6 +21,14 @@ const shapes = {
   reset: '<path d="M5.500 9.500A7.300 7.300 0 1 1 5 14"/><path d="M5 4.500v5h5"/>',
   practise: '<path d="M4 18.500l5-5.500 4 3 7-9"/><path d="M15 7h5v5"/>',
   off: '<circle cx="12" cy="12" r="8"/><path d="M6.500 17.500l11-11"/>',
+  microphone:
+    '<rect x="8.500" y="3" width="7" height="11.500" rx="3.500"/><path d="M5 11.500a7 7 0 0 0 14 0"/><path d="M12 18.500V21.500"/>',
+  stop: '<rect x="5.500" y="5.500" width="13" height="13" rx="2.500" fill="currentColor"/>',
+  star: '<path d="M12 3.800l2.500 5.200 5.700.8-4.100 4 1 5.700-5.100-2.700-5.100 2.700 1-5.700-4.100-4 5.700-.8z" fill="currentColor"/>',
+  eye: '<path d="M2.500 12c2.500-4.300 5.700-6.300 9.500-6.300s7 2 9.500 6.300c-2.500 4.300-5.700 6.300-9.500 6.300S5 16.300 2.500 12z"/><circle cx="12" cy="12" r="2.600"/>',
+  camera: '<path d="M3.500 8.500h4L9.500 5.500h5l2 3h4v11h-17z"/><circle cx="12" cy="13.500" r="3.400"/>',
+  text: '<path d="M4.500 19l5.500-14h1l5.500 14M6.500 14.500h8"/><path d="M21.300 13.300v5.700"/><circle cx="18.600" cy="16.200" r="2.700"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/>',
   waiting: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 4.200"/>',
 };
 

@@ -41,14 +41,15 @@ function showProfiles(root: HTMLElement, nav: Nav, profiles: Profile[]): void {
 
 /** First start: parents enter the first child without passing the gate of the settings. */
 const firstChildScreen: Screen = (root, nav) => {
+  const form = createChildForm({
+    onSave: async (child, photo) => {
+      await answerInTime(saveProfile(child, photo));
+      nav.go(profilesScreen);
+    },
+  });
   root.append(
     el('header', { className: 'bar' }, wordmark()),
-    el('div', { className: 'stage' }, createChildForm({
-      onSave: async (child) => {
-        await saveProfile(child);
-        nav.go(profilesScreen);
-      },
-    })),
+    el('div', { className: 'stage' }, form.element),
   );
-  return () => {};
+  return () => form.leave();
 };

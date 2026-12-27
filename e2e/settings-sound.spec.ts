@@ -1,0 +1,366 @@
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { child, expectTapSize, fakeVoice, sizes, speechLog } from './helpers';
+import {
+  blockStorage, button, dialog, expectReadable, failWrites, openLetter, openPicture, openSection, read, row, start, targets,
+} from './settings-helpers';
+
+test.use({
+  hasTouch: true,
+  viewport: sizes['iPad quer'],
+  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+});
+
+const recorder = (page: Page) => page.getByRole('dialog');
+const recordings = (page: Page) => read<string>(page, 'recordings');
+const media = (page: Page) => read<{ bytes: ArrayBuffer; mime: string }>(page, 'media');
+const sound = (page: Page) => page.getByRole('region', { name: 'Laut' });
+const spoken = async (page: Page) => (await speechLog(page)).filter((entry) => entry.startsWith('say '));
+
+/** Notes every microphone that is opened, and every start and end of a sound. */
+async function watchDevices(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const seen = { tracks: [] as MediaStreamTrack[], played: [] as string[] };
+    Object.assign(window, { seen });
+    const { mediaDevices } = navigator;
+    const original = mediaDevices.getUserMedia.bind(mediaDevices);
+    mediaDevices.getUserMedia = async (constraints) => {
+      const stream = await original(constraints);
+      seen.tracks.push(...stream.getTracks());
+      return stream;
+    };
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.startsWith('blob:')) seen.played.push(this.src);
+      return play.call(this);
+    };
+  });
+}
+interface Seen { tracks: MediaStreamTrack[]; played: string[] }
+const microphones = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen }).seen.tracks.map((t) => t.readyState));
+const played = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen }).seen.played.length);
+
+async function record(page: Page, ms = 700): Promise<void> {
+  await expect(recorder(page)).toContainText('Jetzt sprechen');
+  await page.waitForTimeout(ms);
+  await button(page, 'Stopp').tap();
+}
+
+test.beforeEach(async ({ page }) => {
+  await fakeVoice(page);
+  await watchDevices(page);
+});
+
+test.describe('recordings', () => {
+  test('of a sound are made, counted, played, replaced and deleted', async ({ page }) => {
+    await start(page, [child('Willi', { active: ['M'] })]);
+    await openLetter(page, 'M');
+    await expect(sound(page)).toContainText('„mmm“');
+    await expect(sound(page)).toContainText('„Em“');
+    await expect(sound(page).getByRole('button')).toHaveText(['Aufnehmen']);
+    expect(await microphones(page)).toEqual([]);
+
+    await sound(page).getByRole('button', { name: 'Aufnehmen' }).tap();
+    await expect(recorder(page)).toHaveAccessibleName('Laut von M aufnehmen');
+    await expect(recorder(page).getByRole('progressbar')).toBeVisible();
+    await record(page);
+    await expect(recorder(page)).toHaveCount(0);
+    expect(await microphones(page)).toEqual(['ended']);
+    await expect(sound(page).getByRole('button')).toHaveText(['Anhören', 'Neu aufnehmen', 'Löschen']);
+    const [first] = await recordings(page);
+    const [stored] = await page.evaluate(() => new Promise<{ size: number; mime: string }[]>((resolve) => {
+      const request = indexedDB.open('alphabino');
+      request.onsuccess = () => {
+        const all = request.result.transaction('media').objectStore('media').getAll();
+        all.onsuccess = () => {
+          request.result.close();
+          resolve(all.result.map((m: { bytes: ArrayBuffer; mime: string }) => ({ size: m.bytes.byteLength, mime: m.mime })));
+        };
+      };
+    }));
+    expect(stored.size).toBeGreaterThan(100);
+    expect(stored.mime).toMatch(/^audio\/(webm|mp4)/);
+
+    await button(page, 'Anhören').tap();
+    await expect.poll(() => played(page)).toBe(1);
+    expect(await spoken(page)).toEqual([]);
+
+    await button(page, 'Neu aufnehmen').tap();
+    await record(page);
+    await expect(recorder(page)).toHaveCount(0);
+    await expect.poll(async () => (await recordings(page))[0]).not.toBe(first);
+    expect(await media(page)).toHaveLength(1);
+
+    await button(page, 'Alle Buchstaben').tap();
+    await expect(page.getByText('1 von 26 Lauten aufgenommen')).toBeVisible();
+    await page.getByRole('button', { name: 'M: Maus, Laut aufgenommen' }).tap();
+    await sound(page).getByRole('button', { name: 'Löschen' }).tap();
+    await expect(dialog(page)).toHaveAccessibleName('Laut von M löschen?');
+    await dialog(page).getByRole('button', { name: 'Löschen' }).tap();
+    await expect(sound(page).getByRole('button')).toHaveText(['Aufnehmen']);
+    expect(await recordings(page)).toEqual([]);
+    expect(await media(page)).toEqual([]);
+  });
+
+  test('of a word replace the device voice in the game', async ({ page }) => {
+    await start(page, [child('Willi', { active: ['W'] })]);
+    await openPicture(page, 'W', 'Wal');
+    await button(page, 'Anhören').tap();
+    await expect.poll(() => spoken(page)).toEqual(['say Wal']);
+    await button(page, 'Wort aufnehmen').tap();
+    await expect(recorder(page)).toHaveAccessibleName('„Wal“ aufnehmen');
+    await record(page);
+    await expect(recorder(page)).toHaveCount(0);
+    await button(page, 'Anhören').tap();
+    await expect.poll(() => played(page)).toBe(1);
+    await button(page, 'Buchstabe W').tap();
+    await expect(row(page, 'Wal')).toContainText('Eigene Aufnahme');
+    await button(page, 'Fertig').tap();
+    await button(page, 'Willi').tap();
+    await button(page, 'Buchstaben lernen').tap();
+    await page.locator('.picks').getByRole('button', { name: 'Wal', exact: true }).tap();
+    await expect.poll(() => played(page)).toBe(2);
+  });
+
+  test('end by themselves after ten seconds, and the bar shows it', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await expect(recorder(page)).toContainText('Jetzt sprechen');
+    const value = async () => Number(await recorder(page).getByRole('progressbar').getAttribute('aria-valuenow'));
+    await expect.poll(value).toBeGreaterThanOrEqual(2);
+    await expect(recorder(page)).toHaveCount(0, { timeout: 12_000 });
+    await expect(button(page, 'Anhören')).toBeVisible();
+    expect(await microphones(page)).toEqual(['ended']);
+  });
+
+  test('that are too short are refused kindly and can be made again', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      const look = () => {
+        const stop = [...document.querySelectorAll('dialog button')].find((b) => b.textContent === 'Stopp') as HTMLButtonElement | undefined;
+        if (stop?.checkVisibility() && document.querySelector('dialog')!.textContent!.includes('Jetzt sprechen')) {
+          stop.click();
+          resolve();
+        } else requestAnimationFrame(look);
+      };
+      look();
+    }));
+    await expect(recorder(page).getByRole('alert')).toContainText('zu kurz');
+    expect(await microphones(page)).toEqual(['ended']);
+    expect(await recordings(page)).toEqual([]);
+    await button(page, 'Noch einmal').tap();
+    await record(page);
+    await expect(button(page, 'Anhören')).toBeVisible();
+  });
+
+  test('can be given up', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await expect(recorder(page)).toContainText('Jetzt sprechen');
+    await button(page, 'Abbrechen').tap();
+    await expect(recorder(page)).toHaveCount(0);
+    expect(await microphones(page)).toEqual(['ended']);
+    expect(await media(page)).toEqual([]);
+    await expect(button(page, 'Aufnehmen')).toBeFocused();
+  });
+
+  test('end when the app goes to the background', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await expect(recorder(page)).toContainText('Jetzt sprechen');
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(await microphones(page)).toEqual(['ended']);
+    await expect(recorder(page).getByRole('alert')).toContainText('unterbrochen');
+    expect(await media(page)).toEqual([]);
+  });
+
+  test('that cannot be saved are kept for another try', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await failWrites(page);
+    await record(page);
+    await expect(recorder(page).getByRole('alert')).toContainText('nicht geklappt');
+    await button(page, 'Noch einmal speichern').tap();
+    await expect(recorder(page)).toHaveCount(0);
+    await expect(button(page, 'Anhören')).toBeVisible();
+    expect(await microphones(page)).toEqual(['ended']);
+  });
+
+  test('that land after the time limit are noticed, even when parents gave up', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await expect(recorder(page)).toContainText('Jetzt sprechen');
+    const release = await blockStorage(page);
+    await record(page);
+    await expect(recorder(page).getByRole('alert')).toContainText('nicht geklappt', { timeout: 8_000 });
+    await button(page, 'Abbrechen').tap();
+    await release();
+    await expect(button(page, 'Anhören')).toBeVisible();
+    expect(await media(page)).toHaveLength(1);
+  });
+
+  test('silence the speaker first', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openPicture(page, 'W', 'Wal');
+    await page.evaluate(() => { (window as unknown as { speechLog: string[] }).speechLog.length = 0; });
+    await button(page, 'Anhören').tap();
+    await button(page, 'Wort aufnehmen').tap();
+    await expect(recorder(page)).toContainText('Jetzt sprechen');
+    const log = await speechLog(page);
+    expect(log.lastIndexOf('cancel')).toBeGreaterThan(log.indexOf('say Wal'));
+  });
+});
+
+test.describe('without a microphone', () => {
+  const refuse = (page: Page, name: string) => page.evaluate((errorName) => {
+    navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', errorName));
+  }, name);
+
+  for (const [name, hint] of [['NotAllowedError', 'nicht erlaubt'], ['NotFoundError', 'kein Mikrofon'], ['NotReadableError', 'nicht geklappt']]) {
+    test(`${name} is explained, and nothing hangs`, async ({ page }) => {
+      await start(page, [child('Willi')]);
+      await openLetter(page, 'M');
+      await refuse(page, name);
+      await button(page, 'Aufnehmen').tap();
+      await expect(recorder(page).getByRole('alert')).toContainText(hint);
+      if (name === 'NotAllowedError') await expect(recorder(page)).toContainText('Einstellungen');
+      await button(page, 'Schließen').tap();
+      await expect(recorder(page)).toHaveCount(0);
+      await expect(button(page, 'Aufnehmen')).toBeVisible();
+    });
+  }
+
+  test('an insecure page is explained', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await page.evaluate(() => { Object.defineProperty(window, 'isSecureContext', { value: false }); });
+    await button(page, 'Aufnehmen').tap();
+    await expect(recorder(page)).toContainText('https');
+  });
+});
+
+test.describe('section "Ton"', () => {
+  test('switches between sound and name', async ({ page }) => {
+    await start(page, [child('Willi', { active: ['M'] })]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await record(page);
+    await expect(button(page, 'Anhören')).toBeVisible();
+    await openSection(page, 'Ton');
+    await expect(page.getByRole('radio', { name: 'Laut' })).toBeChecked();
+    await page.getByRole('radio', { name: 'Buchstabenname' }).check();
+    await expect.poll(async () => (await read<{ letterAudio: string }>(page, 'settings'))[0]?.letterAudio).toBe('name');
+    await button(page, 'Fertig').tap();
+    await button(page, 'Willi').tap();
+    await button(page, 'Buchstaben lernen').tap();
+    await expect.poll(() => spoken(page)).toContain('say M');
+    expect(await played(page)).toBe(0);
+  });
+
+  test('a choice that cannot be saved goes back', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openSection(page, 'Ton');
+    await failWrites(page);
+    await page.getByRole('radio', { name: 'Buchstabenname' }).tap();
+    await expect(page.getByRole('alert').filter({ hasText: 'nicht geklappt' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'Laut' })).toBeChecked();
+  });
+
+  test('tells how to get a German voice, and notices when there is one', async ({ page }) => {
+    await page.addInitScript(() => {
+      const events = new EventTarget();
+      const { speechSynthesis } = window;
+      Object.assign(speechSynthesis, {
+        addEventListener: events.addEventListener.bind(events),
+        removeEventListener: events.removeEventListener.bind(events),
+        dispatchEvent: events.dispatchEvent.bind(events),
+      });
+      // The real one takes no invented voice.
+      Object.assign(window, { SpeechSynthesisUtterance: class { volume = 1; constructor(readonly text: string) {} } });
+    });
+    await start(page, [child('Willi')]);
+    await openSection(page, 'Ton');
+    await expect(page.getByText('Keine deutsche Stimme gefunden')).toBeVisible();
+    await expect(page.getByText(/Bedienungshilfen/)).toBeVisible();
+    await page.evaluate(() => {
+      Object.assign(window.speechSynthesis, { getVoices: () => [{ name: 'Anna', lang: 'de-DE', default: true, localService: true }] });
+      window.speechSynthesis.dispatchEvent(new Event('voiceschanged'));
+    });
+    await expect(page.getByText('Eine deutsche Stimme ist da')).toBeVisible();
+    await expect(page.getByText(/Bedienungshilfen/)).toBeHidden();
+    await button(page, 'Stimme ausprobieren').tap();
+    await expect.poll(async () => (await spoken(page)).length).toBe(1);
+  });
+});
+
+test.describe('section "Über die App"', () => {
+  test('says what the app does and shows the licences', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openSection(page, 'Über die App');
+    await expect(page.getByText(/bleiben auf diesem Gerät/)).toBeVisible();
+    await button(page, 'Lizenz der Bilder').tap();
+    await expect(page.getByRole('heading', { name: 'Lizenz der Bilder' })).toBeVisible();
+    await expect(page.getByText(/Apache License/).first()).toBeVisible();
+    await page.locator('.settings__content').getByRole('button', { name: 'Über die App' }).tap();
+    await button(page, 'Lizenz der Schrift').tap();
+    await expect(page.getByText(/SIL OPEN FONT LICENSE/)).toBeVisible();
+  });
+
+  test('a licence that cannot be loaded says so', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openSection(page, 'Über die App');
+    await page.route('**/licenses/*', (route) => route.abort());
+    await button(page, 'Lizenz der Bilder').tap();
+    await expect(page.getByRole('alert')).toContainText('nicht laden');
+    await page.unroute('**/licenses/*');
+    await button(page, 'Noch einmal versuchen').tap();
+    await expect(page.getByText(/Apache License/).first()).toBeVisible();
+  });
+});
+
+for (const [name, viewport] of Object.entries(sizes)) {
+  test.describe(name, () => {
+    test.use({ viewport });
+
+    test('everything can be read and tapped', async ({ page }) => {
+      await start(page, [child('Willi')]);
+      const check = async () => {
+        await expectReadable(page);
+        await expectTapSize(targets(page), 48);
+      };
+      await openLetter(page, 'M');
+      await button(page, 'Aufnehmen').tap();
+      await expect(recorder(page)).toContainText('Jetzt sprechen');
+      await expectReadable(page);
+      await expectTapSize(recorder(page).getByRole('button'), 48);
+      for (const choice of ['Stopp', 'Abbrechen']) await expect(button(page, choice)).toBeInViewport({ ratio: 1 });
+      await expectTapSize(button(page, 'Stopp'), 64);
+      await button(page, 'Stopp').tap();
+      await expect(button(page, 'Anhören')).toBeVisible();
+      await check();
+      await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
+      await button(page, 'Neu aufnehmen').tap();
+      await expect(recorder(page).getByRole('alert')).toBeVisible();
+      await expectReadable(page);
+      for (const choice of ['Noch einmal', 'Schließen']) await expect(button(page, choice)).toBeInViewport({ ratio: 1 });
+      await button(page, 'Schließen').tap();
+      await openSection(page, 'Ton');
+      await check();
+      await openSection(page, 'Über die App');
+      await check();
+      await button(page, 'Lizenz der Schrift').tap();
+      await expect(page.getByText(/SIL OPEN FONT LICENSE/)).toBeVisible();
+      await check();
+    });
+  });
+}

@@ -1,6 +1,4 @@
-import { answerInTime } from '../trouble';
-
-export const SAVE_PROBLEM = 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.';
+import { answerInTime, SAVE_PROBLEM } from '../trouble';
 
 /** Controls that react to a tap at once, but in the end show what is stored. */
 export interface StoredState<T> {

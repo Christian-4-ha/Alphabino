@@ -2,6 +2,8 @@ import { getContent } from '../../content';
 import type { Letter } from '../../content';
 import type { Progress } from '../../learning/progress';
 import { MODE_ID } from '../../modes/letters/id';
+import { loadLetterSettings } from '../../storage/pictures';
+import type { LetterSettings } from '../../storage/pictures';
 import { changeProfile, deleteProfile, listProfiles } from '../../storage/profiles';
 import type { Profile } from '../../storage/profiles';
 import { deleteProgress, loadProgress } from '../../storage/progress';
@@ -12,26 +14,30 @@ import type { Screen } from '../frame';
 import { icon } from '../icons';
 import { answerInTime, troubleMessage } from '../trouble';
 import { caseModes } from './case-modes';
+import { childPictures } from './child-pictures';
 import { childFormScreen, childrenScreen } from './children';
 import { withLetter } from './letter-lists';
 import { settingsPage } from './page';
 import type { Page } from './page';
+import { backButton, card, group, hint, note } from './parts';
 import { progressOverview } from './progress-overview';
 import { keepStored } from './stored-state';
 
 /** Everything to be set for one child. */
 export const childScreen = (id: string): Screen => settingsPage('children', (page) => {
   const { content, nav } = page;
-  const back = button({ className: 'button button--quiet', onTap: () => nav.go(childrenScreen) }, icon('back'), 'Alle Kinder');
-  content.append(back);
-  answerInTime(Promise.all([listProfiles(), loadProgress(id, MODE_ID)])).then(([children, progress]) => {
+  content.append(backButton('Alle Kinder', () => nav.go(childrenScreen)));
+  answerInTime(Promise.all([
+    listProfiles(), loadProgress(id, MODE_ID), loadLetterSettings(getContent('de')),
+  ])).then(([children, progress, letters]) => {
     const child = children.find((c) => c.id === id);
-    if (child) showChild(page, child, progress);
+    if (child) showChild(page, child, progress, letters);
     else nav.go(childrenScreen);
   }, () => content.append(troubleMessage()));
 });
 
-function showChild({ content, root, nav }: Page, child: Profile, progress: Progress | undefined): void {
+function showChild(page: Page, child: Profile, progress: Progress | undefined, letters: LetterSettings[]): void {
+  const { content, root, nav } = page;
   async function remove(): Promise<void> {
     const isDeleted = await askToConfirm(root, {
       title: `${child.name} löschen?`,
@@ -49,24 +55,10 @@ function showChild({ content, root, nav }: Page, child: Profile, progress: Progr
       el('h2', {}, child.name),
       button({ className: 'button', onTap: () => nav.go(childFormScreen(child)) }, icon('pencil'), 'Name und Bild ändern')),
     ...letterSettings(child, progressPart.showActive),
+    childPictures(page, child, letters, () => readProfile(child.id)),
     progressPart.card,
     button({ className: 'button button--danger', onTap: () => void remove() }, icon('trash'), 'Kind löschen'),
   );
-}
-
-/** `beside` stands in one line with the heading. */
-function card(id: string, title: string, beside: Node[], ...children: Node[]): HTMLElement {
-  const section = el('section', { className: 'card' },
-    el('header', { className: 'card__head' }, el('h3', { id }, title), ...beside), ...children);
-  section.setAttribute('aria-labelledby', id);
-  return section;
-}
-
-/** A group of inputs with the heading of its card as its name. */
-function group(headingId: string, className: string, ...children: Node[]): HTMLElement {
-  const fieldset = el('fieldset', { className }, ...children);
-  fieldset.setAttribute('aria-labelledby', headingId);
-  return fieldset;
 }
 
 async function readProfile(id: string): Promise<Profile> {
@@ -79,16 +71,16 @@ async function readProfile(id: string): Promise<Profile> {
 function letterSettings(child: Profile, onActive: (active: Letter[]) => void): HTMLElement[] {
   const { letters } = getContent('de');
   const state = keepStored(child, () => readProfile(child.id), show);
-  const save = (note: HTMLElement, change: (newest: Profile) => Profile) => state.save(note, () => changeProfile(child.id, change));
+  const save = (problem: HTMLElement, change: (newest: Profile) => Profile) => state.save(problem, () => changeProfile(child.id, change));
 
-  const caseNote = el('p', { className: 'note', role: 'alert' });
+  const caseNote = note();
   const radios = caseModes.map(({ mode, name }) => el('input', {
     type: 'radio', name: 'case-mode', value: mode, ariaLabel: name,
     onchange: () => void save(caseNote, (newest) => ({ ...newest, caseMode: mode })),
   }));
 
-  const lettersNote = el('p', { className: 'note', role: 'alert' });
-  const lastLetterNote = el('p', { className: 'note', role: 'alert' });
+  const lettersNote = note();
+  const lastLetterNote = note();
   /** The latest change of the letters tried to switch off the last one. */
   let isRefused = false;
   const boxes = letters.map((letter) => {
@@ -124,7 +116,7 @@ function letterSettings(child: Profile, onActive: (active: Letter[]) => void): H
     card('case-title', 'Schreibweise', [],
       group('case-title', 'case-modes', ...caseModes.map(({ name, example }, i) => el('label', { className: 'case-mode' },
         radios[i], el('span', { className: 'case-mode__example', ariaHidden: 'true' }, example), el('span', {}, name), icon('check')))),
-      el('p', { className: 'card__hint' }, 'Gemischt wechselt ab: mal groß, mal klein, mal beides.'),
+      hint('Gemischt wechselt ab: mal groß, mal klein, mal beides.'),
       caseNote),
     card('letters-title', 'Aktive Buchstaben', [count, all],
       group('letters-title', 'letter-toggles', ...letters.map((letter, i) => el('label', { className: 'letter-toggle' },
