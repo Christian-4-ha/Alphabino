@@ -29,6 +29,8 @@ export interface Board {
   showLetter(letter: Letter, mode: CaseMode): void;
   /** The switch stays on, because nothing would be left to see. */
   refuseForm(form: LetterForm): void;
+  /** The switch that takes no taps for now; null for none. */
+  showResting(form: LetterForm | null): void;
   /** Highlights one option while it is named; null for none. */
   highlight(picture: Picture | null): void;
   wiggle(picture: Picture): void;
@@ -109,6 +111,9 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
     element,
     showLetter,
     refuseForm: (form) => wiggleNode(switches[form]),
+    showResting(resting) {
+      for (const form of ['upper', 'lower'] as const) switches[form].classList.toggle('is-resting', form === resting);
+    },
     showTask(task, mode) {
       showLetter(task.letter, mode);
       shown = new Map(task.options.map((picture) => [picture.id, button(

@@ -590,7 +590,8 @@ button.block:active {
   overflow: hidden;
 }
 
-.letters[data-changing] .board button {
+.letters[data-changing] .board button,
+.tool.is-resting {
   pointer-events: none;
 }
 

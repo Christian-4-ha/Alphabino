@@ -327,6 +327,58 @@ test.describe('the switches for capital and small letters', () => {
     await expect.poll(async () => (await storedChild(page)).caseMode).toBe('both');
   });
 
+  for (const gap of [0, 150, 300, 400]) {
+    test(`react at once one after the other, ${gap} ms apart`, async ({ page }) => {
+      await openLetters(page, ['W'], { caseMode: 'upper' });
+      await settled(page);
+      const [first, second] = [(await small(page).boundingBox())!, (await capital(page).boundingBox())!];
+      const tap = (box: typeof first) => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+      await tap(first);
+      await page.waitForTimeout(gap);
+      await tap(second);
+      await expectForms(page, 'w');
+      await settled(page);
+      await expectForms(page, 'w');
+      await expect.poll(async () => (await storedChild(page)).caseMode).toBe('lower');
+    });
+  }
+
+  test('do not keep the pictures and speakers waiting', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await settled(page);
+    const [form, speaker, picture] = await Promise.all(
+      [small(page), button(page, 'Buchstaben anhören'), pick(page, 'Wal')].map(async (target) => (await target.boundingBox())!),
+    );
+    const tap = (box: typeof form) => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    await tap(form);
+    await tap(speaker);
+    await expectSaid(page, ['sound W']);
+    await settled(page);
+    await tap(form);
+    await tap(picture);
+    await expect(found(page)).toBeVisible();
+    await expectForms(page, 'W w');
+    await expect.poll(async () => (await progress(page))?.taskCount).toBe(1);
+  });
+
+  test('store the last of two quick changes, also when the child leaves right after', async ({ page }) => {
+    await openLetters(page, ['W'], { caseMode: 'upper' });
+    await settled(page);
+    await page.evaluate(() => {
+      for (const name of ['Kleinbuchstaben', 'Großbuchstaben', 'Zum Menü']) {
+        document.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!.click();
+      }
+    });
+    await expect(button(page, 'Buchstaben lernen')).toBeVisible();
+    await expect.poll(async () => (await storedChild(page)).caseMode).toBe('lower');
+    await settled(page);
+    expect((await storedChild(page)).caseMode).toBe('lower');
+    await button(page, 'Buchstaben lernen').tap();
+    await expectForms(page, 'w');
+    await enter(page);
+    await expectForms(page, 'w');
+  });
+
   test('keep the naming of the pictures going', async ({ page }) => {
     await openLetters(page, ['W']);
     const words = await wordsOf(page);

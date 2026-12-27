@@ -1,6 +1,7 @@
 import { letterSounds } from '../../audio/letter-sounds';
 import { getContent } from '../../content';
 import { toggled } from '../../learning/case-mode';
+import type { LetterForm } from '../../learning/case-mode';
 import { el } from '../../screens/dom';
 import type { Nav, Screen } from '../../screens/frame';
 import { iconButton } from '../../screens/icons';
@@ -79,6 +80,9 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
   let turn = 0;
   let isChanging = false;
   let changeTimer: ReturnType<typeof setTimeout>;
+  /** The switch tapped last takes no second tap for a moment, everything else does. */
+  let resting: LetterForm | null = null;
+  let restTimer: ReturnType<typeof setTimeout>;
 
   function beginChange(): void {
     isChanging = true;
@@ -92,6 +96,13 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
       isChanging = false;
       delete root.dataset.changing;
     }, CHANGE_MS);
+  }
+
+  function rest(form: LetterForm | null): void {
+    clearTimeout(restTimer);
+    resting = form;
+    board.showResting(form);
+    if (form) restTimer = setTimeout(() => rest(null), CHANGE_MS);
   }
 
   /** Ends the naming of the pictures. */
@@ -110,15 +121,14 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
     onLetter: onTap(() => { void speaker.letter(game.task.letter); }),
     // No tap like the others: whatever is being said or named goes on.
     onForm: (form) => {
-      if (isChanging) return;
+      if (isChanging || form === resting) return;
       const caseMode = toggled(child.caseMode, form);
       if (!caseMode) return board.refuseForm(form);
-      beginChange();
+      rest(form);
       child.caseMode = caseMode;
       board.showLetter(game.task.letter, caseMode);
       // Goes on when the child leaves. Playing on matters more than this setting.
       changeProfile(child.id, (newest) => ({ ...newest, caseMode })).catch((error: unknown) => console.error('Forms not saved', error));
-      endChangeSoon();
     },
     onPick: onTap((picture) => {
       beginChange();
@@ -183,5 +193,6 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
   return () => {
     interrupt();
     clearTimeout(changeTimer);
+    clearTimeout(restTimer);
   };
 }
