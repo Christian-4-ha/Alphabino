@@ -89,7 +89,9 @@ async function run(stream: MediaStream, Recorder: typeof MediaRecorder, signal: 
   const mimeType = MIME_TYPES.find((type) => Recorder.isTypeSupported(type));
   const recorder = new Recorder(stream, mimeType ? { mimeType } : {});
   const parts: Blob[] = [];
-  let startedAt = 0;
+  /** Undefined as long as nothing is being recorded. */
+  let startedAt: number | undefined;
+  let stoppedAt: number | undefined;
   let isStopping = false;
   const timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -117,15 +119,10 @@ async function run(stream: MediaStream, Recorder: typeof MediaRecorder, signal: 
   function stop(): Promise<Recording> {
     if (isStopping || isOver) return result;
     isStopping = true;
-    const duration = performance.now() - startedAt;
-    recorder.onstop = () => {
-      const blob = new Blob(parts);
-      if (blob.size === 0) return fail('empty');
-      if (duration < SHORTEST_MS) return fail('too-short');
-      const mime = recorder.mimeType || mimeType || 'audio/mp4';
-      end(() => { blob.arrayBuffer().then((bytes) => settle.resolve({ bytes, mime }), () => settle.reject(new RecordingError('failed'))); });
-    };
+    stoppedAt = performance.now();
     timers.push(setTimeout(() => fail('failed'), STOP_LIMIT_MS));
+    // It has stopped by itself and is about to deliver.
+    if (recorder.state === 'inactive') return result;
     try {
       recorder.stop();
     } catch {
@@ -136,19 +133,32 @@ async function run(stream: MediaStream, Recorder: typeof MediaRecorder, signal: 
 
   recorder.ondataavailable = ({ data }) => { parts.push(data); };
   recorder.onerror = () => fail('failed');
+  // Also without stop(): the recorder may end by itself.
+  recorder.onstop = () => {
+    const duration = startedAt === undefined ? 0 : (stoppedAt ?? performance.now()) - startedAt;
+    if (duration < SHORTEST_MS) return fail('too-short');
+    const blob = new Blob(parts);
+    if (blob.size === 0) return fail('empty');
+    const mime = recorder.mimeType || mimeType || 'audio/mp4';
+    end(() => { blob.arrayBuffer().then((bytes) => settle.resolve({ bytes, mime }), () => settle.reject(new RecordingError('failed'))); });
+  };
   // The device takes the microphone away, for example for a call.
   stream.getAudioTracks().forEach((track) => { track.onended = () => void stop(); });
   signal?.addEventListener('abort', cancel);
 
-  await new Promise<void>((resolve) => {
-    timers.push(setTimeout(resolve, START_LIMIT_MS));
-    recorder.onstart = () => resolve();
+  const started = new Promise<void>((resolve) => {
+    const begin = () => {
+      startedAt ??= performance.now();
+      resolve();
+    };
+    timers.push(setTimeout(begin, START_LIMIT_MS));
+    recorder.onstart = begin;
     // No portions: Safari then delivers one complete file at the end.
     recorder.start();
   });
-  startedAt = performance.now();
-  timers.push(setTimeout(() => void stop(), RECORDING_LIMIT_MS));
-  // Cancelled in the meantime.
+  // The recording may fail or be cancelled before it has begun.
+  await Promise.race([result, started]);
   if (isOver) await result;
+  else timers.push(setTimeout(() => void stop(), RECORDING_LIMIT_MS));
   return { stop, result };
 }

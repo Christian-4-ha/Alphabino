@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bytes, clearDatabase } from './db.testkit';
+import { bytes, clearDatabase, deleteMedia, putMedia } from './db.testkit';
 import type { Progress } from '../learning/progress';
 import { getContent } from '../content';
 import { openDatabase } from './db';
 import { newId, newOwnPictureId } from './ids';
 import {
-  changeWithMedia, deleteMedia, getMediaUrl, getRecording, putMedia, saveRecording, setRecording,
+  changeWithMedia, getMediaUrl, getRecording, saveRecording, setRecording,
 } from './media';
 import { deleteOwnPicture, listOwnPictures, saveOwnPicture } from './pictures';
 import type { OwnPicture } from './pictures';

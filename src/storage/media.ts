@@ -79,12 +79,6 @@ export async function addMedia(tx: MediaTransaction, media: NewMedia | undefined
   if (media) await tx.objectStore('media').put({ bytes: media.bytes, mime: media.mime }, media.id);
 }
 
-export async function putMedia(bytes: ArrayBuffer, mime: string): Promise<string> {
-  const id = newId();
-  await (await openDatabase()).put('media', { bytes, mime }, id);
-  return id;
-}
-
 /** Object URL for an image or recording, valid until the media is deleted. Rejects for an unknown id. */
 export function getMediaUrl(id: string): Promise<string> {
   const known = urls.get(id);
@@ -95,11 +89,6 @@ export function getMediaUrl(id: string): Promise<string> {
     if (urls.get(id) === url) urls.delete(id);
   });
   return url;
-}
-
-/** For media that was stored but then not used, such as a rejected recording. Media in use stays. */
-export function deleteMedia(id: string): Promise<void> {
-  return changeWithMedia(async () => [id]);
 }
 
 /** Media id of the recording, or null if there is none. */

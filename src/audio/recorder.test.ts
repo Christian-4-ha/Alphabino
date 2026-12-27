@@ -7,6 +7,8 @@ class FakeRecorder {
   static last: FakeRecorder;
   static data: Blob = new Blob([new Uint8Array(500)]);
   static isStuck = false;
+  /** Never says that it has started. */
+  static isMute = false;
   static isTypeSupported = (type: string) => FakeRecorder.supported.includes(type);
   state = 'inactive';
   mimeType: string;
@@ -20,17 +22,18 @@ class FakeRecorder {
   }
   start = vi.fn(() => {
     this.state = 'recording';
-    queueMicrotask(() => this.onstart?.());
+    if (!FakeRecorder.isMute) queueMicrotask(() => this.onstart?.());
   });
   stop = vi.fn(() => {
     if (this.state === 'inactive') throw new DOMException('inactive', 'InvalidStateError');
     this.state = 'inactive';
     if (FakeRecorder.isStuck) return;
-    queueMicrotask(() => {
-      this.ondataavailable?.({ data: FakeRecorder.data });
-      this.onstop?.();
-    });
+    queueMicrotask(this.deliver);
   });
+  deliver = () => {
+    this.ondataavailable?.({ data: FakeRecorder.data });
+    this.onstop?.();
+  };
 }
 
 const track = { stop: vi.fn(), onended: null as (() => void) | null };
@@ -53,6 +56,7 @@ beforeEach(() => {
   FakeRecorder.supported = ['audio/webm;codecs=opus', 'audio/webm'];
   FakeRecorder.data = new Blob([new Uint8Array(500)]);
   FakeRecorder.isStuck = false;
+  FakeRecorder.isMute = false;
 });
 afterEach(() => { vi.useRealTimers(); });
 
@@ -106,6 +110,65 @@ describe('a recording', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     track.onended?.();
     expect((await recording.result).bytes.byteLength).toBe(500);
+  });
+});
+
+describe('a recorder that stops by itself', () => {
+  it('before the track says that it has ended keeps what it got', async () => {
+    const recording = await start();
+    await vi.advanceTimersByTimeAsync(2_000);
+    FakeRecorder.last.state = 'inactive';
+    FakeRecorder.last.deliver();
+    track.onended?.();
+    expect((await recording.result).bytes.byteLength).toBe(500);
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it('and delivers only after the track has ended keeps it, too', async () => {
+    const recording = await start();
+    await vi.advanceTimersByTimeAsync(2_000);
+    FakeRecorder.last.state = 'inactive';
+    track.onended?.();
+    FakeRecorder.last.deliver();
+    expect((await recording.result).bytes.byteLength).toBe(500);
+  });
+});
+
+describe('an end before the start', () => {
+  /** What has become of the call after a while; it must not hang. */
+  async function outcome(started: Promise<unknown>): Promise<unknown> {
+    let reason: unknown = 'pending';
+    void reasonOf(started).then((r) => { reason = r; });
+    await vi.advanceTimersByTimeAsync(6_000);
+    return reason;
+  }
+  beforeEach(() => { FakeRecorder.isMute = true; });
+
+  it('by an error is reported', async () => {
+    const started = start();
+    await vi.advanceTimersByTimeAsync(0);
+    FakeRecorder.last.onerror?.();
+    expect(await outcome(started)).toBe('failed');
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it('by cancelling is reported', async () => {
+    const abort = new AbortController();
+    const started = start({}, abort.signal);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(FakeRecorder.last.start).toHaveBeenCalled();
+    abort.abort();
+    expect(await outcome(started)).toBe('cancelled');
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it('by the loss of the microphone counts as too short', async () => {
+    // Long after the page was opened.
+    await vi.advanceTimersByTimeAsync(60_000);
+    const started = start();
+    await vi.advanceTimersByTimeAsync(0);
+    track.onended?.();
+    expect(await outcome(started)).toBe('too-short');
   });
 });
 

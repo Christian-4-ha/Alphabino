@@ -48,6 +48,7 @@ function showLetter(page: Page, first: LetterSettings): void {
     instruction: instruction(letter),
     texts: { record: 'Aufnehmen', remove: 'Löschen' },
     listen: async (mediaId) => {
+      problem.textContent = '';
       if (mediaId === null || await nav.speaker.recording(mediaId)) return;
       problem.textContent = 'Diese Aufnahme lässt sich nicht abspielen. Bitte nimm sie neu auf.';
     },

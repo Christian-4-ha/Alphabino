@@ -135,7 +135,10 @@ export function recordInDialog({ root, nav, leaving }: Page, { title, instructio
     }
 
     const interrupt = () => { if (document.visibilityState === 'hidden') microphone.abort(); };
-    const giveUp = () => microphone.abort();
+    const giveUp = () => {
+      microphone.abort();
+      dialog.close();
+    };
     document.addEventListener('visibilitychange', interrupt);
     window.addEventListener('pagehide', giveUp);
     leaving.addEventListener('abort', giveUp);

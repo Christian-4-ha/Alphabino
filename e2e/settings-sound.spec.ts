@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { child, expectTapSize, fakeVoice, sizes, speechLog } from './helpers';
+import { child, expectTapSize, fakeVoice, sizes, speechLog, store } from './helpers';
 import {
   blockStorage, button, dialog, expectReadable, failWrites, openLetter, openPicture, openSection, read, row, start, targets,
 } from './settings-helpers';
@@ -180,6 +180,63 @@ test.describe('recordings', () => {
     expect(await microphones(page)).toEqual(['ended']);
     await expect(recorder(page).getByRole('alert')).toContainText('unterbrochen');
     expect(await media(page)).toEqual([]);
+  });
+
+  test('end when the page is left', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await expect(recorder(page)).toContainText('Jetzt sprechen');
+    // Out of reach behind the dialog for a finger.
+    const states = await page.evaluate(() => {
+      [...document.querySelectorAll('button')].find((b) => b.textContent === 'Fertig')!.click();
+      return (window as unknown as { seen: Seen }).seen.tracks.map((t) => t.readyState);
+    });
+    expect(states).toEqual(['ended']);
+    await expect(button(page, 'Willi')).toBeVisible();
+    expect(await media(page)).toEqual([]);
+  });
+
+  test('that cannot be played say so, until one plays', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await openLetter(page, 'M');
+    await button(page, 'Aufnehmen').tap();
+    await record(page);
+    await page.evaluate(() => {
+      const { play } = HTMLMediaElement.prototype;
+      HTMLMediaElement.prototype.play = function () {
+        HTMLMediaElement.prototype.play = play;
+        return Promise.reject(new DOMException('no', 'NotSupportedError'));
+      };
+    });
+    await button(page, 'Anhören').tap();
+    await expect(sound(page).getByRole('alert')).toContainText('lässt sich nicht abspielen');
+    await button(page, 'Anhören').tap();
+    await expect.poll(() => played(page)).toBe(1);
+    await expect(page.getByText('lässt sich nicht abspielen')).toHaveCount(0);
+  });
+
+  test('of a word are known to the form without opening the page again', async ({ page }) => {
+    await start(page, [child('Willi')]);
+    await store(page, [{ store: 'ownPictures', value: { id: 'own:willi', letter: 'W', word: 'Willi', image: { mediaId: 'm1' } } }]);
+    const reminder = page.getByText(/auch neu auf/);
+    async function changeWord(): Promise<void> {
+      await button(page, 'Wort oder Foto ändern').tap();
+      await page.getByLabel('Wort', { exact: true }).fill('Wanda');
+    }
+    await openPicture(page, 'W', 'Willi');
+    await button(page, 'Wort aufnehmen').tap();
+    await record(page);
+    await expect(button(page, 'Neu aufnehmen')).toBeVisible();
+    await changeWord();
+    await expect(reminder).toBeVisible();
+
+    await button(page, 'Zurück').tap();
+    await button(page, 'Aufnahme löschen').tap();
+    await dialog(page).getByRole('button', { name: 'Löschen' }).tap();
+    await expect(button(page, 'Wort aufnehmen')).toBeVisible();
+    await changeWord();
+    await expect(reminder).toHaveCount(0);
   });
 
   test('that cannot be saved are kept for another try', async ({ page }) => {

@@ -102,7 +102,7 @@ function showPicture(page: Page, first: LetterPicture): void {
           status,
           el('p', { className: 'card__hint' }, 'Das Standardbild erscheint in der Aufgabe, die anderen nach der Lösung.'),
           el('div', { className: 'button-row' }, standard, hide, reveal,
-            ...(isOwn ? [textButton('pencil', 'Wort oder Foto ändern', () => nav.go(ownPictureScreen(letter, first)))] : [])))),
+            ...(isOwn ? [textButton('pencil', 'Wort oder Foto ändern', () => nav.go(ownPictureScreen(letter, state.current)))] : [])))),
       problem),
     card('word-title', 'Aussprache', [], voice, controls.element, recordingProblem),
     ...(isOwn ? [textButton('trash', 'Bild löschen', () => void remove(), 'button button--danger')] : []),

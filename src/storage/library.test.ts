@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { bytes, clearDatabase } from './db.testkit';
+import { bytes, clearDatabase, putMedia } from './db.testkit';
 import { getContent } from '../content';
 import { loadLibrary } from './library';
-import { getMediaUrl, putMedia } from './media';
+import { getMediaUrl } from './media';
 import { deleteOwnPicture, saveOwnPicture } from './pictures';
 import type { Profile } from './profiles';
 import { saveSettings } from './settings';
