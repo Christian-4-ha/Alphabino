@@ -27,7 +27,7 @@ const pictures = {
   rakete: 'rocket', roboter: 'robot', regenbogen: 'rainbow', ring: 'ring', rose: 'rose',
   sonne: 'sun', seehund: 'seal', salat: 'green-salad', sofa: 'couch-and-lamp',
   tiger: 'tiger', tomate: 'tomato', traktor: 'tractor', tasse: 'hot-beverage', trommel: 'drum',
-  uhr: 'alarm-clock', uhu: 'owl', unterhose: 'briefs',
+  uhr: 'ten-oclock', uhu: 'owl', unterhose: 'briefs',
   vogel: 'bird', vulkan: 'volcano', vase: 'amphora',
   wal: 'whale', wolf: 'wolf', wolke: 'cloud', wurm: 'worm',
   yoga: 'person-in-lotus-position',
