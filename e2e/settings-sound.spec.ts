@@ -8,8 +8,13 @@ import {
 test.use({
   hasTouch: true,
   viewport: sizes['iPad quer'],
-  launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+  // Other browsers do not start with options they do not know.
+  launchOptions: ({ browserName }, use) => use(browserName === 'chromium'
+    ? { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } : {}),
 });
+
+/** Why tests that really record are left out. */
+const NO_MICROPHONE = 'Only Chromium has a fake microphone; recording in Safari is on the checklist for real devices';
 
 const recorder = (page: Page) => page.getByRole('dialog');
 const recordings = (page: Page) => read<string>(page, 'recordings');
@@ -22,6 +27,11 @@ async function watchDevices(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const seen = { tracks: [] as MediaStreamTrack[], played: [] as string[] };
     Object.assign(window, { seen });
+    // Without any device, WebKit may lack it completely.
+    if (!navigator.mediaDevices) {
+      const getUserMedia = () => Promise.reject(new DOMException('no', 'NotFoundError'));
+      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia } });
+    }
     const { mediaDevices } = navigator;
     const original = mediaDevices.getUserMedia.bind(mediaDevices);
     mediaDevices.getUserMedia = async (constraints) => {
@@ -52,6 +62,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('recordings', () => {
+  test.skip(({ browserName }) => browserName !== 'chromium', NO_MICROPHONE);
+
   test('of a sound are made, counted, played, replaced and deleted', async ({ page }) => {
     await start(page, [child('Willi', { active: ['M'] })]);
     await openLetter(page, 'M');
@@ -307,7 +319,8 @@ test.describe('without a microphone', () => {
 });
 
 test.describe('section "Ton"', () => {
-  test('switches between sound and name', async ({ page }) => {
+  test('switches between sound and name', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', NO_MICROPHONE);
     await start(page, [child('Willi', { active: ['M'] })]);
     await openLetter(page, 'M');
     await button(page, 'Aufnehmen').tap();
@@ -389,12 +402,14 @@ for (const [name, viewport] of Object.entries(sizes)) {
   test.describe(name, () => {
     test.use({ viewport });
 
-    test('everything can be read and tapped', async ({ page }) => {
+    const check = async (page: Page) => {
+      await expectReadable(page);
+      await expectTapSize(targets(page), 48);
+    };
+
+    test('everything about a recording can be read and tapped', async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', NO_MICROPHONE);
       await start(page, [child('Willi')]);
-      const check = async () => {
-        await expectReadable(page);
-        await expectTapSize(targets(page), 48);
-      };
       await openLetter(page, 'M');
       await button(page, 'Aufnehmen').tap();
       await expect(recorder(page)).toContainText('Jetzt sprechen');
@@ -404,20 +419,24 @@ for (const [name, viewport] of Object.entries(sizes)) {
       await expectTapSize(button(page, 'Stopp'), 64);
       await button(page, 'Stopp').tap();
       await expect(button(page, 'Anhören')).toBeVisible();
-      await check();
+      await check(page);
       await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('no', 'NotAllowedError')); });
       await button(page, 'Neu aufnehmen').tap();
       await expect(recorder(page).getByRole('alert')).toBeVisible();
       await expectReadable(page);
       for (const choice of ['Noch einmal', 'Schließen']) await expect(button(page, choice)).toBeInViewport({ ratio: 1 });
       await button(page, 'Schließen').tap();
+    });
+
+    test('the sections can be read and tapped', async ({ page }) => {
+      await start(page, [child('Willi')]);
       await openSection(page, 'Ton');
-      await check();
+      await check(page);
       await openSection(page, 'Über die App');
-      await check();
+      await check(page);
       await button(page, 'Lizenz der Schrift').tap();
       await expect(page.getByText(/SIL OPEN FONT LICENSE/)).toBeVisible();
-      await check();
+      await check(page);
     });
   });
 }

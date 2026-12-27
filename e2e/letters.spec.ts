@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, Route } from '@playwright/test';
-import { child, expectFits, expectTapSize, fakeVoice, sizes, speechLog, store } from './helpers';
+import { addNotch, child, expectFits, expectTapSize, fakeVoice, sizes, speechLog, store } from './helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
 
@@ -446,12 +446,7 @@ for (const [name, viewport] of Object.entries(sizes)) {
   test.describe(name, () => {
     test.use({ viewport });
 
-    if (name === 'iPhone quer') {
-      test.beforeEach(async ({ page }) => {
-        const devtools = await page.context().newCDPSession(page);
-        await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
-      });
-    }
+    if (name === 'iPhone quer') test.beforeEach(({ page }) => addNotch(page));
 
     test('everything fits, and every button is big enough', async ({ page }) => {
       await openLetters(page, ['W'], { caseMode: 'both' });

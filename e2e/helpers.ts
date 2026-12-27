@@ -7,6 +7,13 @@ export const sizes = {
   'kleines iPhone quer': { width: 667, height: 375 },
 };
 
+/** Notch and home bar of an iPhone. Only Chromium can pretend to have them; elsewhere the test runs without. */
+export async function addNotch(page: Page): Promise<void> {
+  if (page.context().browser()?.browserType().name() !== 'chromium') return;
+  const devtools = await page.context().newCDPSession(page);
+  await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
+}
+
 /** Adds a child through the form of the first start; ends on the profile screen. */
 export async function createFirstChild(page: Page, name: string, animal = 'Fuchs'): Promise<void> {
   await page.goto('./');

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
-  child, createFirstChild, enterResult, exercise, expectFits, expectTapSize, factors, openSettings, sizes, store,
+  addNotch, child, createFirstChild, enterResult, exercise, expectFits, expectTapSize, factors, openSettings, sizes, store,
 } from './helpers';
 import {
   blockStorage, button, dialog, expectReadable, failWrites, profiles, read, row, start, targets,
@@ -392,12 +392,7 @@ for (const [name, viewport] of Object.entries(sizes)) {
   test.describe(name, () => {
     test.use({ viewport });
 
-    if (name === 'iPhone quer') {
-      test.beforeEach(async ({ page }) => {
-        const devtools = await page.context().newCDPSession(page);
-        await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
-      });
-    }
+    if (name === 'iPhone quer') test.beforeEach(({ page }) => addNotch(page));
 
     test('everything can be read and tapped', async ({ page }) => {
       await page.goto('./');

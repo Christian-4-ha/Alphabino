@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addChildren, createFirstChild, expectFits, expectTapSize, fakeVoice, openSettings, sizes, speechLog } from './helpers';
+import { addChildren, addNotch, createFirstChild, expectFits, expectTapSize, fakeVoice, openSettings, sizes, speechLog } from './helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
 
@@ -13,13 +13,7 @@ for (const [name, viewport] of Object.entries(sizes)) {
   test.describe(name, () => {
     test.use({ viewport });
 
-    if (name === 'iPhone quer') {
-      test.beforeEach(async ({ page }) => {
-        // Notch and home bar.
-        const devtools = await page.context().newCDPSession(page);
-        await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
-      });
-    }
+    if (name === 'iPhone quer') test.beforeEach(({ page }) => addNotch(page));
 
     test('leads from the first start through the profile to the menu', async ({ page }) => {
       await page.goto('./');
