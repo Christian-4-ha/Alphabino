@@ -16,7 +16,7 @@ const content = getContent('de');
 const photo = (id: string): NewMedia => ({ id, bytes: bytes(1), mime: 'image/jpeg' });
 const willi: OwnPicture = { id: 'own:willi', letter: 'W', word: 'Willi', image: { mediaId: 'm1' } };
 const child = (id: string, standardOverrides: Profile['standardOverrides']): Profile => ({
-  id, name: 'Mia', avatar: 'fuchs', caseMode: 'mixed', active: ['W'], standardOverrides,
+  id, name: 'Mia', avatar: 'fuchs', caseMode: 'both', active: ['W'], standardOverrides,
 });
 const defaults = { letterAudio: 'sound' as const, standards: {}, hidden: [] as string[] };
 const of = async (letter: Letter) => (await loadLetterSettings(content)).find((l) => l.letter === letter)!;

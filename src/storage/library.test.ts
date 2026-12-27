@@ -8,7 +8,7 @@ import { saveSettings } from './settings';
 
 const content = getContent('de');
 const child: Profile = {
-  id: 'a', name: 'Mia', avatar: 'fuchs', caseMode: 'mixed', active: ['W'], standardOverrides: {},
+  id: 'a', name: 'Mia', avatar: 'fuchs', caseMode: 'both', active: ['W'], standardOverrides: {},
 };
 const settings = { letterAudio: 'sound' as const, standards: {}, hidden: [] };
 const ids = (pictures: { id: string }[]) => pictures.map((p) => p.id);

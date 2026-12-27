@@ -48,7 +48,7 @@ export async function store(page: Page, entries: Entry[]): Promise<void> {
 }
 
 export const child = (name: string, over: object = {}) => ({
-  id: name, name, avatar: 'katze', caseMode: 'mixed', active: ['A'], standardOverrides: {}, ...over,
+  id: name, name, avatar: 'katze', caseMode: 'both', active: ['A'], standardOverrides: {}, ...over,
 });
 
 export const addChildren = (page: Page, names: string[]): Promise<void> =>

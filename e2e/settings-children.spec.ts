@@ -206,8 +206,8 @@ test.describe('letters of a child', () => {
   test('the way of writing takes effect', async ({ page }) => {
     await openWilli(page, { active: ['G'] });
     const modes = page.getByRole('group', { name: 'Schreibweise' });
-    await expect(modes.getByRole('radio', { name: 'Gemischt' })).toBeChecked();
-    await expect(modes.getByRole('radio')).toHaveCount(4);
+    await expect(modes.getByRole('radio', { name: 'Beides' })).toBeChecked();
+    await expect(modes.getByRole('radio')).toHaveCount(3);
     for (const [name, display] of [['Groß', 'G'], ['Klein', 'g'], ['Beides', 'G g']]) {
       await modes.getByRole('radio', { name }).check();
       await play(page);
@@ -217,6 +217,19 @@ test.describe('letters of a child', () => {
       await row(page, 'Willi').tap();
       await expect(modes.getByRole('radio', { name })).toBeChecked();
     }
+  });
+
+  test('the way of writing chosen in the game is shown, and an old mixed one as both', async ({ page }) => {
+    await openWilli(page, { active: ['G'], caseMode: 'mixed' });
+    const modes = page.getByRole('group', { name: 'Schreibweise' });
+    await expect(modes.getByRole('radio', { name: 'Beides' })).toBeChecked();
+    await play(page);
+    await button(page, 'Großbuchstaben').tap();
+    await button(page, 'Zum Menü').tap();
+    await openSettings(page);
+    await expect(row(page, 'Willi')).toContainText('Klein');
+    await row(page, 'Willi').tap();
+    await expect(modes.getByRole('radio', { name: 'Klein' })).toBeChecked();
   });
 
   test('the active letters take effect', async ({ page }) => {

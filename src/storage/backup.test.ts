@@ -12,7 +12,7 @@ import { loadProgress, saveProgress } from './progress';
 import { getSettings, saveSettings } from './settings';
 
 const child = (id: string, change: Partial<Profile> = {}): Profile => ({
-  id, name: id, avatar: 'fuchs', caseMode: 'mixed', active: ['A', 'M'], standardOverrides: {}, ...change,
+  id, name: id, avatar: 'fuchs', caseMode: 'both', active: ['A', 'M'], standardOverrides: {}, ...change,
 });
 const progress = (taskCount: number): Progress => ({
   states: { A: { stage: 2, lastSeen: 1 }, M: { stage: 5, lastSeen: 3 } }, introduced: ['M', 'A'], taskCount, missesInRow: 1, recent: ['A', 'M', 'A'],
@@ -124,6 +124,14 @@ describe('export', () => {
 });
 
 describe('an export', () => {
+  it('knows no mixed way of writing any more, even if it is still stored', async () => {
+    await saveProfile(child('old', { caseMode: 'mixed' as Profile['caseMode'] }));
+    const file = await exported();
+    expect((await parse(file)).profiles.map((p: Profile) => p.caseMode)).toEqual(['both', 'upper', 'both']);
+    await importBackup(file);
+    expect((await listProfiles()).at(-1)).toEqual(child('old'));
+  });
+
   // 15 UTF-16 units that look like one character, and may count as one in a form.
   const couple = '👩🏽‍❤️‍💋‍👨🏽';
 
@@ -188,6 +196,15 @@ describe('import', () => {
     await saveRecording('letter:B', { id: 'b', bytes: bytes(1), mime: 'audio/mp4' });
     await importBackup(file);
     expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  it('reads the mixed way of writing of version 1.0 as both forms', async () => {
+    await fill();
+    const file = await spoilt((json) => { json.profiles[0].caseMode = 'mixed'; });
+    await clearDatabase();
+    await importBackup(file);
+    expect((await listProfiles()).map((p) => p.caseMode)).toEqual(['both', 'upper']);
+    expect((await (await openDatabase()).getAll('profiles'))[0].caseMode).toBe('both');
   });
 
   it('works with an empty backup', async () => {

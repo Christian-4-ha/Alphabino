@@ -1,7 +1,7 @@
 import { getContent } from '../content';
 import type { Letter } from '../content';
 import type { LetterState, Progress, Stage } from '../learning/progress';
-import type { CaseMode } from '../learning/task';
+import { caseModeOf } from '../learning/case-mode';
 import { Base64Error, fromBase64 } from './base64';
 import { isOwnPictureId } from './ids';
 import type { NewMedia, RecordingKey } from './media';
@@ -44,7 +44,6 @@ export class BackupError extends Error {
 const TEXT_LENGTH = 2_000;
 const ID_LENGTH = 100;
 const { letters } = getContent('de');
-const caseModes = Object.keys({ upper: 1, lower: 1, both: 1, mixed: 1 } satisfies Record<CaseMode, 1>) as CaseMode[];
 const stages: Stage[] = [0, 1, 2, 3, 4, 5];
 
 // What is read from a file could be anything. These let through what is as it
@@ -145,7 +144,7 @@ function metadataOf(file: Fields, media: MediaInfo[]): Omit<Backup, 'media'> {
       id: id(profileId),
       name: text(name, TEXT_LENGTH),
       avatar: typeof avatar === 'string' ? avatar : photo(avatar),
-      caseMode: oneOf(caseMode, caseModes),
+      caseMode: caseModeOf(caseMode) ?? damaged(),
       active: uniqueLetters(active),
       standardOverrides: byLetter(standardOverrides, id),
     };

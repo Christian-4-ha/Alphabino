@@ -15,7 +15,7 @@ import { deleteProgress, loadProgress, saveProgress } from './progress';
 import { getSettings, saveSettings } from './settings';
 
 const profile = (id: string, change: Partial<Profile> = {}): Profile => ({
-  id, name: 'Mia', avatar: 'fuchs', caseMode: 'mixed', active: ['A', 'M'], standardOverrides: {}, ...change,
+  id, name: 'Mia', avatar: 'fuchs', caseMode: 'both', active: ['A', 'M'], standardOverrides: {}, ...change,
 });
 const progress = (taskCount: number): Progress => ({
   states: { A: { stage: 2, lastSeen: 1 } }, introduced: ['A'], taskCount, missesInRow: 0, recent: ['A'],
@@ -104,6 +104,22 @@ describe('changing a profile', () => {
   it('rejects for a child that is gone, and does not bring it back', async () => {
     await expect(changeProfile('a', (p) => p)).rejects.toThrow();
     expect(await listProfiles()).toEqual([]);
+  });
+});
+
+describe('a profile of version 1.0 with the mixed way of writing', () => {
+  const old = (id: string) => ({ ...profile(id), caseMode: 'mixed' as Profile['caseMode'] });
+
+  it('is read as one with both forms', async () => {
+    await saveProfile(old('a'));
+    await saveProfile(profile('b', { caseMode: 'lower' }));
+    expect(await listProfiles()).toEqual([profile('a', { caseMode: 'both' }), profile('b', { caseMode: 'lower' })]);
+  });
+
+  it('is changed on that basis, and stored so', async () => {
+    await saveProfile(old('a'));
+    expect(await changeProfile('a', (p) => ({ ...p, name: `Mia ${p.caseMode}` }))).toEqual(profile('a', { name: 'Mia both' }));
+    expect(await (await openDatabase()).getAll('profiles')).toEqual([profile('a', { name: 'Mia both' })]);
   });
 });
 

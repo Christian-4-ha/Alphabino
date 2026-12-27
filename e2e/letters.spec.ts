@@ -48,6 +48,25 @@ const progress = (page: Page) => page.evaluate(() => new Promise<{ taskCount: nu
   };
 }));
 
+const capital = (page: Page) => button(page, 'Großbuchstaben');
+const small = (page: Page) => button(page, 'Kleinbuchstaben');
+
+/** What is stored for the child. */
+const storedChild = (page: Page) => page.evaluate(() => new Promise<{ caseMode: string; name: string }>((resolve) => {
+  const request = indexedDB.open('alphabino');
+  request.onsuccess = () => {
+    const all = request.result.transaction('profiles').objectStore('profiles').getAll();
+    all.onsuccess = () => { request.result.close(); resolve(all.result[0]); };
+  };
+}));
+
+/** The forms to be seen, and whether the switches say the same. */
+async function expectForms(page: Page, display: string): Promise<void> {
+  await expect(letterCard(page)).toHaveAccessibleName(`Buchstabe ${display}`);
+  await expect(capital(page)).toHaveAttribute('aria-pressed', String(/[A-Z]/.test(display)));
+  await expect(small(page)).toHaveAttribute('aria-pressed', String(/[a-z]/.test(display)));
+}
+
 /** Taps at once, unlike tap(), which waits until the target takes taps. */
 async function tapFast(page: Page, target: Locator, times: number): Promise<void> {
   const box = (await target.boundingBox())!;
@@ -186,6 +205,117 @@ test('the left speaker says the letter, before and after the solution', async ({
   await expectSaid(page, ['Wal']);
   await button(page, 'Buchstaben anhören').tap();
   await expectSaid(page, ['Wal', 'W']);
+});
+
+test.describe('the switches for capital and small letters', () => {
+  test('change the letter at once, but neither the task nor the progress, and without a sound', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await expectForms(page, 'W w');
+    const words = await wordsOf(page);
+    await settled(page);
+    const before = await said(page);
+    await capital(page).tap();
+    await expectForms(page, 'w');
+    await capital(page).tap();
+    await expectForms(page, 'W w');
+    await small(page).tap();
+    await expectForms(page, 'W');
+    expect(await wordsOf(page)).toEqual(words);
+    expect(await progress(page)).toBeUndefined();
+    await settled(page);
+    expect(await said(page)).toEqual(before);
+  });
+
+  test('work after the solution and hold for the next letters', async ({ page }) => {
+    await openLetters(page, ['W', 'M']);
+    const isW = (await wordsOf(page)).includes('Wal');
+    await pick(page, isW ? 'Wal' : 'Maus').tap();
+    await capital(page).tap();
+    await expectForms(page, isW ? 'w' : 'm');
+    await expect(found(page)).toBeVisible();
+    await expect.poll(async () => (await progress(page))?.taskCount).toBe(1);
+    await next(page).tap();
+    await expect(picks(page)).toHaveCount(4);
+    await expectForms(page, isW ? 'm' : 'w');
+    expect((await progress(page))?.taskCount).toBe(1);
+  });
+
+  for (const [caseMode, only, display] of [['upper', 'Großbuchstaben', 'W'], ['lower', 'Kleinbuchstaben', 'w']]) {
+    test(`leave the only one on, which wiggles: ${only}`, async ({ page }) => {
+      await openLetters(page, ['W'], { caseMode });
+      await settled(page);
+      await button(page, only).tap();
+      await expect(button(page, only)).toHaveClass(/is-wiggling/);
+      await expect(button(page, only)).not.toHaveClass(/is-wiggling/);
+      await expectForms(page, display);
+      await tapFast(page, button(page, only), 3);
+      await expectForms(page, display);
+      expect((await storedChild(page)).caseMode).toBe(caseMode);
+    });
+  }
+
+  test('count a double tap once', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await settled(page);
+    await tapFast(page, capital(page), 2);
+    await settled(page);
+    await expectForms(page, 'w');
+    expect((await storedChild(page)).caseMode).toBe('lower');
+    await tapFast(page, capital(page), 3);
+    await settled(page);
+    await expectForms(page, 'W w');
+    await expect.poll(async () => (await storedChild(page)).caseMode).toBe('both');
+  });
+
+  test('keep the naming of the pictures going', async ({ page }) => {
+    await openLetters(page, ['W']);
+    const words = await wordsOf(page);
+    await button(page, 'Bilder anhören').tap();
+    await small(page).tap();
+    await expectForms(page, 'W');
+    await expectSaid(page, words);
+  });
+
+  test('are remembered at once in the menu and after a restart, also when leaving quickly', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await settled(page);
+    await page.evaluate(() => {
+      const tap = (name: string) => document.querySelector<HTMLElement>(`button[aria-label="${name}"]`)!.click();
+      tap('Großbuchstaben');
+      tap('Zum Menü');
+    });
+    await button(page, 'Buchstaben lernen').tap();
+    await expectForms(page, 'w');
+    await enter(page);
+    await expectForms(page, 'w');
+  });
+
+  test('change nothing else that was stored meanwhile', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await store(page, [{ store: 'profiles', value: child('Willi', { active: ['W'], name: 'Frieda', avatar: 'uhu' }), key: 1 }]);
+    await capital(page).tap();
+    await expect.poll(() => storedChild(page)).toEqual(child('Willi', { active: ['W'], name: 'Frieda', avatar: 'uhu', caseMode: 'lower' }));
+  });
+
+  test('that cannot be saved work all the same', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+    });
+    await capital(page).tap();
+    await expectForms(page, 'w');
+    await button(page, 'Zum Menü').tap();
+    await button(page, 'Buchstaben lernen').tap();
+    await expectForms(page, 'w');
+  });
+
+  test('are both on for a child of version 1.0 with the mixed way of writing', async ({ page }) => {
+    await openLetters(page, ['W'], { caseMode: 'mixed' });
+    await expectForms(page, 'W w');
+    await small(page).tap();
+    await expectForms(page, 'W');
+    await expect.poll(async () => (await storedChild(page)).caseMode).toBe('upper');
+  });
 });
 
 test.describe('naming the pictures', () => {

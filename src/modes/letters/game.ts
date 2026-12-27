@@ -3,14 +3,13 @@ import { pickLetter } from '../../learning/picker';
 import { emptyProgress, introOrder, recordAnswer } from '../../learning/progress';
 import type { Progress } from '../../learning/progress';
 import { buildTask } from '../../learning/task';
-import type { CaseMode, LetterTask } from '../../learning/task';
+import type { LetterTask } from '../../learning/task';
 import { isOwnPictureId } from '../../storage/ids';
 import type { Library } from '../../storage/library';
 
 export interface GameSetup {
   content: Content;
   library: Library;
-  caseMode: CaseMode;
   active: Letter[];
   /** Undefined for a child that plays for the first time. */
   progress: Progress | undefined;
@@ -37,7 +36,7 @@ export interface Game {
   next(): void;
 }
 
-export function createGame({ content, library, caseMode, active, progress: stored, random, isBroken }: GameSetup): Game {
+export function createGame({ content, library, active, progress: stored, random, isBroken }: GameSetup): Game {
   const withOwnPicture = content.letters.filter((l) => library.byLetter[l].some((p) => isOwnPictureId(p.id)));
   const order = introOrder(content.introOrder, withOwnPicture);
   let progress = stored ?? emptyProgress(order, active);
@@ -48,7 +47,7 @@ export function createGame({ content, library, caseMode, active, progress: store
   }
   function taskFor(letter: Letter): LetterTask {
     const pictures = Object.fromEntries(content.letters.map((l) => [l, picturesOf(l)])) as Library['byLetter'];
-    return buildTask(letter, pictures, content, caseMode, random);
+    return buildTask(letter, pictures, content, random);
   }
   let task: LetterTask;
   let shown: Picture;

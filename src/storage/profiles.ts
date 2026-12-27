@@ -1,5 +1,6 @@
 import type { Letter } from '../content';
-import type { CaseMode } from '../learning/task';
+import { caseModeOf } from '../learning/case-mode';
+import type { CaseMode } from '../learning/case-mode';
 import { openDatabase } from './db';
 import { addMedia, changeWithMedia } from './media';
 import type { MediaRef, NewMedia } from './media';
@@ -18,9 +19,15 @@ export interface Profile {
 const photoOf = (profile: Profile | undefined): string[] =>
   profile && typeof profile.avatar !== 'string' ? [profile.avatar.mediaId] : [];
 
+/**
+ * `stored` as this version knows it. It is not rewritten in the storage, which
+ * an older version may still have open in another tab.
+ */
+export const upToDate = (stored: Profile): Profile => ({ ...stored, caseMode: caseModeOf(stored.caseMode) ?? 'both' });
+
 /** In the order they were created. */
 export async function listProfiles(): Promise<Profile[]> {
-  return (await openDatabase()).getAll('profiles');
+  return (await (await openDatabase()).getAll('profiles')).map(upToDate);
 }
 
 /** Adds or changes a profile, together with a new `photo` that its avatar refers to. A replaced one is deleted. */
@@ -48,7 +55,7 @@ export async function changeProfile(id: string, change: (profile: Profile) => Pr
     const old = key === undefined ? undefined : await store.get(key);
     if (!old) throw new Error(`Unknown profile: ${id}`);
     await addMedia(tx, photo);
-    changed = change(old);
+    changed = change(upToDate(old));
     await store.put(changed, key);
     return photoOf(old);
   });

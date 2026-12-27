@@ -19,7 +19,7 @@ function libraryWith(own: Picture[] = []): Library {
 }
 
 const start = (over: { active?: Letter[]; progress?: Progress; library?: Library; isBroken?: (p: Picture) => boolean } = {}) => createGame({
-  content, library: libraryWith(), caseMode: 'mixed', active: content.letters, progress: undefined, random: seeded(1), isBroken: () => false, ...over,
+  content, library: libraryWith(), active: content.letters, progress: undefined, random: seeded(1), isBroken: () => false, ...over,
 });
 
 const right = (game: ReturnType<typeof start>) => game.task.options.find((p) => p.id === game.task.correctId)!;

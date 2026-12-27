@@ -1,11 +1,8 @@
 import type { Content, Letter, Picture } from '../content';
 import { initialOf } from '../content/words';
 
-export type CaseMode = 'upper' | 'lower' | 'both' | 'mixed';
-
 export interface LetterTask {
   letter: Letter;
-  display: string;
   options: Picture[];
   correctId: string;
 }
@@ -22,13 +19,6 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return result;
 }
 
-function displayOf(letter: Letter, mode: CaseMode, random: () => number): string {
-  const forms = { upper: letter, lower: letter.toLowerCase(), both: `${letter} ${letter.toLowerCase()}` };
-  if (mode !== 'mixed') return forms[mode];
-  const all = Object.values(forms);
-  return all[Math.floor(random() * all.length)];
-}
-
 /**
  * Builds the task for `letter`: its standard picture among those of three other
  * letters. None of these could be right as well: a picture is unsuitable if the
@@ -41,7 +31,6 @@ export function buildTask(
   letter: Letter,
   pictures: Record<Letter, Picture[]>,
   content: Pick<Content, 'pictures' | 'soundGroups' | 'otherNames'>,
-  mode: CaseMode,
   random: () => number,
 ): LetterTask {
   const alike = new Set<string | undefined>([letter, ...content.soundGroups.filter((group) => group.includes(letter)).flat()]);
@@ -60,7 +49,6 @@ export function buildTask(
   const [correct] = pictures[letter];
   return {
     letter,
-    display: displayOf(letter, mode, random),
     options: shuffled([correct, ...wrong], random),
     correctId: correct.id,
   };

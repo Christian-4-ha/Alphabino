@@ -5,6 +5,7 @@ import { openDatabase } from './db';
 import { changeWithMedia, forgetMediaUrls, STORES } from './media';
 import { tellOtherTabs } from './other-tabs';
 import { isOwnPictureId } from './ids';
+import { upToDate } from './profiles';
 import { SETTINGS_KEY, withDefaults } from './settings';
 
 /** Called after every photo or recording. */
@@ -62,7 +63,7 @@ export async function exportBackup(
     app: APP,
     version: VERSION,
     createdAt: createdAt.toISOString(),
-    profiles: profiles.map((p) => (typeof p.avatar === 'string' || isThere(p.avatar.mediaId) ? p : { ...p, avatar: ANIMAL_WITHOUT_PHOTO })),
+    profiles: profiles.map(upToDate).map((p) => (typeof p.avatar === 'string' || isThere(p.avatar.mediaId) ? p : { ...p, avatar: ANIMAL_WITHOUT_PHOTO })),
     progress: progressKeys
       .map(([profileId, modeId], i) => ({ profileId, modeId, progress: progress[i] }))
       .filter((entry) => children.has(entry.profileId)),

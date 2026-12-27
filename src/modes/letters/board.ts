@@ -1,4 +1,6 @@
-import type { Picture } from '../../content';
+import type { Letter, Picture } from '../../content';
+import { formsOf } from '../../learning/case-mode';
+import type { CaseMode, LetterForm } from '../../learning/case-mode';
 import type { LetterTask } from '../../learning/task';
 import { button, el } from '../../screens/dom';
 import { icon } from '../../screens/icons';
@@ -8,6 +10,8 @@ import { drawLetter } from './letter-card';
 
 export interface BoardTaps {
   onLetter(): void;
+  /** One of the switches for capital and small letters. */
+  onForm(form: LetterForm): void;
   onPick(picture: Picture): void;
   /** The big picture after the solution. */
   onFound(): void;
@@ -20,7 +24,11 @@ export interface BoardTaps {
 /** Everything to be seen of a task. Knows nothing of rules, sound and time. */
 export interface Board {
   element: HTMLElement;
-  showTask(task: LetterTask): void;
+  showTask(task: LetterTask, mode: CaseMode): void;
+  /** The forms of the letter, and which of the switches are on. */
+  showLetter(letter: Letter, mode: CaseMode): void;
+  /** The switch stays on, because nothing would be left to see. */
+  refuseForm(form: LetterForm): void;
   /** Highlights one option while it is named; null for none. */
   highlight(picture: Picture | null): void;
   wiggle(picture: Picture): void;
@@ -46,9 +54,18 @@ function tool(className: string, name: IconName, label: string, onTap: () => voi
   return button({ className: `tool ${className}`, label, onTap }, icon(name));
 }
 
+const wiggleNode = (node: HTMLElement | undefined): void => {
+  node?.classList.add('is-wiggling');
+  setTimeout(() => node?.classList.remove('is-wiggling'), WIGGLE_MS);
+};
+
 export function createBoard(images: Images, taps: BoardTaps): Board {
   // A shortcut only: the speaker below it does the same and can be reached by everybody.
   const letter = el('div', { className: 'letter-card block', role: 'img', onclick: taps.onLetter });
+  const formSwitch = (form: LetterForm, text: string, label: string) =>
+    button({ className: 'tool tool--form', label, onTap: () => taps.onForm(form) }, text);
+  const switches = { upper: formSwitch('upper', 'A', 'Großbuchstaben'), lower: formSwitch('lower', 'a', 'Kleinbuchstaben') };
+
   const options = el('div', { className: 'picks' });
   const solution = el('div', { className: 'solution', hidden: true });
 
@@ -60,7 +77,7 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
     el('div', { className: 'board__grid' },
       letter,
       el('div', { className: 'pictures' }, options, solution),
-      el('div', { className: 'tools' }, tool('', 'speaker', 'Buchstaben anhören', taps.onLetter)),
+      el('div', { className: 'tools' }, switches.upper, tool('', 'speaker', 'Buchstaben anhören', taps.onLetter), switches.lower),
       el('div', { className: 'tools' }, listen, more, next)));
 
   let shown = new Map<string, HTMLButtonElement>();
@@ -79,11 +96,21 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
     target.replaceChildren(images.of(picture));
   }
 
+  function showLetter(asked: Letter, mode: CaseMode): void {
+    const forms = formsOf(asked, mode);
+    letter.setAttribute('aria-label', `Buchstabe ${forms.join(' ')}`);
+    letter.replaceChildren(drawLetter(forms.join(' ')));
+    for (const form of ['upper', 'lower'] as const) {
+      switches[form].setAttribute('aria-pressed', String(mode === form || mode === 'both'));
+    }
+  }
+
   return {
     element,
-    showTask(task) {
-      letter.setAttribute('aria-label', `Buchstabe ${task.display}`);
-      letter.replaceChildren(drawLetter(task.display));
+    showLetter,
+    refuseForm: (form) => wiggleNode(switches[form]),
+    showTask(task, mode) {
+      showLetter(task.letter, mode);
       shown = new Map(task.options.map((picture) => [picture.id, button(
         { className: 'pick block', label: picture.word, onTap: () => taps.onPick(picture) },
         images.of(picture),
@@ -95,11 +122,7 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
     highlight(picture) {
       for (const [id, node] of shown) node.classList.toggle('is-named', id === picture?.id);
     },
-    wiggle(picture) {
-      const node = shown.get(picture.id);
-      node?.classList.add('is-wiggling');
-      setTimeout(() => node?.classList.remove('is-wiggling'), WIGGLE_MS);
-    },
+    wiggle: (picture) => wiggleNode(shown.get(picture.id)),
     showSolution(picture, hasMore) {
       found = button({ className: 'found block', onTap: taps.onFound });
       fill(found, picture);

@@ -125,7 +125,7 @@ test.describe('child form', () => {
       };
     }));
     expect(stored).toHaveLength(1);
-    expect(stored[0]).toMatchObject({ name: 'Willi', avatar: 'pinguin', caseMode: 'mixed', standardOverrides: {} });
+    expect(stored[0]).toMatchObject({ name: 'Willi', avatar: 'pinguin', caseMode: 'both', standardOverrides: {} });
     expect(stored[0].active).toHaveLength(26);
   });
 

@@ -1,4 +1,5 @@
 import { getContent } from '../../content';
+import { toggled } from '../../learning/case-mode';
 import { el } from '../../screens/dom';
 import type { Nav, Screen } from '../../screens/frame';
 import { iconButton } from '../../screens/icons';
@@ -6,6 +7,7 @@ import { menuScreen } from '../../screens/menu';
 import { answerInTime, troubleMessage } from '../../screens/trouble';
 import { loadLibrary } from '../../storage/library';
 import type { Library } from '../../storage/library';
+import { changeProfile } from '../../storage/profiles';
 import type { Profile } from '../../storage/profiles';
 import { loadProgress, saveProgress } from '../../storage/progress';
 import { createBoard } from './board';
@@ -33,17 +35,19 @@ async function load(profile: Profile, images: Images): Promise<{ game: Game; lib
   ]));
   await letterFontReady();
   const game = createGame({
-    content, library, progress, caseMode: profile.caseMode, active: profile.active, random: Math.random, isBroken: images.isBroken,
+    content, library, progress, active: profile.active, random: Math.random, isBroken: images.isBroken,
   });
   return { game, library };
 }
 
 export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
+  /** Changes with the switches on the board, so that the way back and in again leads to the same forms. */
+  const child = { ...profile };
   root.classList.add('letters');
   root.append(
     el('header', { className: 'bar' },
       el('h1', { className: 'visually-hidden' }, 'Buchstaben lernen'),
-      iconButton('home', 'Zum Menü', () => nav.go(menuScreen(profile)))),
+      iconButton('home', 'Zum Menü', () => nav.go(menuScreen({ ...child })))),
   );
   const images = createImages();
   let leave = () => {};
@@ -51,7 +55,7 @@ export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
   load(profile, images).then(
     ({ game, library }) => {
       if (left) return;
-      leave = play(root, nav, game, images, profile.id);
+      leave = play(root, nav, game, images, child);
       // After the images of the first task, which come first that way.
       void loadAhead(Object.values(library.standards), images, () => left);
     },
@@ -66,8 +70,8 @@ export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
   };
 };
 
-/** Runs the game in `root` until the returned function is called. */
-function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId: string): () => void {
+/** Runs the game in `root` until the returned function is called. Keeps the way of writing in `child` up to date. */
+function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Profile): () => void {
   const { speaker } = nav;
   /** Changes with every tap that counts; whatever goes on by itself stops when it has changed. */
   let turn = 0;
@@ -102,12 +106,24 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId
 
   const board = createBoard(images, {
     onLetter: onTap(() => { void speaker.letter(game.task.letter); }),
+    // No tap like the others: whatever is being said or named goes on.
+    onForm: (form) => {
+      if (isChanging) return;
+      const caseMode = toggled(child.caseMode, form);
+      if (!caseMode) return board.refuseForm(form);
+      beginChange();
+      child.caseMode = caseMode;
+      board.showLetter(game.task.letter, caseMode);
+      // Goes on when the child leaves. Playing on matters more than this setting.
+      changeProfile(child.id, (newest) => ({ ...newest, caseMode })).catch((error: unknown) => console.error('Forms not saved', error));
+      endChangeSoon();
+    },
     onPick: onTap((picture) => {
       beginChange();
       const progress = game.choose(picture);
       if (progress) {
         // Playing on matters more than this one answer.
-        saveProgress(profileId, MODE_ID, progress).catch((error: unknown) => console.error('Progress not saved', error));
+        saveProgress(child.id, MODE_ID, progress).catch((error: unknown) => console.error('Progress not saved', error));
         board.showSolution(picture, game.pictures.length > 1);
       } else {
         board.wiggle(picture);
@@ -154,7 +170,7 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId
       await images.ready(game.task.options, imageLimitMs);
     }
     if (turn !== mine) return;
-    board.showTask(game.task);
+    board.showTask(game.task, child.caseMode);
     if (!board.element.isConnected) root.append(board.element);
     endChangeSoon();
     // Ahead of the arrow.

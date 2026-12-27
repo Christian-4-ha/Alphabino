@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Letter, Picture } from '../content';
 import { getContent } from '../content';
 import { seeded } from './seeded.testkit';
-import { buildTask, type CaseMode } from './task';
+import { buildTask } from './task';
 
 const content = getContent('de');
 const { letters, soundGroups } = content;
@@ -18,9 +18,9 @@ const groupOf = (letter: Letter): string[] => soundGroups.find((g) => g.includes
 let count = 0;
 const own = (letter: Letter, word: string): Picture => ({ id: `own:${count++}`, letter, word, src: 'blob:own' });
 
-function tasks(letter: Letter, count = 500, mode: CaseMode = 'mixed') {
+function tasks(letter: Letter, count = 500) {
   const random = seeded(1);
-  return Array.from({ length: count }, () => buildTask(letter, builtIn, content, mode, random));
+  return Array.from({ length: count }, () => buildTask(letter, builtIn, content, random));
 }
 
 /** The letters that appear as wrong options of `letter` over many tasks. */
@@ -62,14 +62,14 @@ describe('buildTask', () => {
       const random = seeded(2);
       const orders = new Set(
         Array.from({ length: 1000 }, () =>
-          buildTask('M', builtIn, { ...content, soundGroups: [group] }, 'upper', random).options.map((o) => o.letter).join(''),
+          buildTask('M', builtIn, { ...content, soundGroups: [group] }, random).options.map((o) => o.letter).join(''),
         ),
       );
       expect(orders.size).toBe(24);
     });
 
     it.each([0, 0.9999999])('works at the edge of the random range (%s)', (value) => {
-      const task = buildTask('A', builtIn, content, 'mixed', () => value);
+      const task = buildTask('A', builtIn, content, () => value);
       expect(new Set(task.options.map((o) => o.id)).size).toBe(4);
       expect(task.options).toContain(builtIn.A[0]);
     });
@@ -96,30 +96,9 @@ describe('buildTask', () => {
     });
   });
 
-  describe('display', () => {
-    const display = (mode: CaseMode, value = 0) =>
-      buildTask('G', builtIn, content, mode, () => value).display;
-
-    it('shows the capital, the small letter or both', () => {
-      expect(display('upper')).toBe('G');
-      expect(display('lower')).toBe('g');
-      expect(display('both')).toBe('G g');
-    });
-
-    it('picks one of the three with equal probability when mixed', () => {
-      const counts: Record<string, number> = {};
-      for (const task of tasks('G', 3000, 'mixed')) counts[task.display] = (counts[task.display] ?? 0) + 1;
-      expect(Object.keys(counts).sort()).toEqual(['G', 'G g', 'g']);
-      for (const count of Object.values(counts)) {
-        expect(count).toBeGreaterThan(900);
-        expect(count).toBeLessThan(1100);
-      }
-    });
-  });
-
   it('accepts pictures the parents added themselves', () => {
     const oma = own('O', 'Oma');
-    const task = buildTask('O', { ...builtIn, O: [oma, ...builtIn.O] }, content, 'upper', seeded(3));
+    const task = buildTask('O', { ...builtIn, O: [oma, ...builtIn.O] }, content, seeded(3));
     expect(task.correctId).toBe(oma.id);
     expect(task.options).toContain(oma);
   });
@@ -129,7 +108,7 @@ describe('buildTask', () => {
     function wrongOnes(letter: Letter, pictures: Pictures, times = 100): Picture[] {
       const random = seeded(4);
       return Array.from({ length: times }, () => {
-        const task = buildTask(letter, pictures, content, 'mixed', random);
+        const task = buildTask(letter, pictures, content, random);
         expect(new Set(task.options.map((o) => o.id)).size).toBe(4);
         expect(new Set(task.options.map((o) => o.letter)).size).toBe(4);
         expect(task.options.filter((o) => o.letter === letter).map((o) => o.id)).toEqual([task.correctId]);
@@ -143,7 +122,7 @@ describe('buildTask', () => {
       expect(wordsOf(wrongOnes('O', pictures))).not.toContain('Opa Willi');
       expect(wordsOf(wrongOnes('O', pictures))).toContain('Wal');
       expect(wordsOf(wrongOnes('M', pictures))).toContain('Opa Willi');
-      expect(buildTask('W', pictures, content, 'upper', seeded(1)).correctId).toBe(pictures.W[0].id);
+      expect(buildTask('W', pictures, content, seeded(1)).correctId).toBe(pictures.W[0].id);
     });
 
     // [asked, filed under, word]

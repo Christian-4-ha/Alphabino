@@ -15,7 +15,7 @@ function newChild(): Profile {
     id: newId(),
     name: '',
     avatar: animals[0].file,
-    caseMode: 'mixed',
+    caseMode: 'both',
     active: [...getContent('de').letters],
     standardOverrides: {},
   };

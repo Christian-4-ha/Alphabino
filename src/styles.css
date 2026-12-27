@@ -790,6 +790,28 @@ button.block:active {
   box-shadow: 0 0 0 var(--edge);
 }
 
+/* The switches for capital and small letters. */
+.tool--form {
+  color: var(--ink);
+  font-size: calc(var(--size) * 0.5);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.tool--form[aria-pressed='true'] {
+  background: var(--action);
+  box-shadow: 0 var(--lift) 0 var(--action-edge);
+  color: var(--paper);
+}
+
+.tool--form[aria-pressed='true']:active {
+  box-shadow: 0 0 0 var(--action-edge);
+}
+
+.tool.is-wiggling {
+  animation: wiggle 0.4s;
+}
+
 .tool--more,
 .tool--next {
   animation: arrive 0.3s 0.15s backwards;
@@ -931,7 +953,8 @@ button.block:active {
     transform: none;
   }
 
-  .pick.is-wiggling {
+  .pick.is-wiggling,
+  .tool.is-wiggling {
     opacity: 0.45;
   }
 }

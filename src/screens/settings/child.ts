@@ -116,7 +116,7 @@ function letterSettings(child: Profile, onActive: (active: Letter[]) => void): H
     card('case-title', 'Schreibweise', [],
       group('case-title', 'case-modes', ...caseModes.map(({ name, example }, i) => el('label', { className: 'case-mode' },
         radios[i], el('span', { className: 'case-mode__example', ariaHidden: 'true' }, example), el('span', {}, name), icon('check')))),
-      hint('Gemischt wechselt ab: mal groß, mal klein, mal beides.'),
+      hint('Im Spiel lässt sich das auch umschalten, mit den Knöpfen „A“ und „a“.'),
       caseNote),
     card('letters-title', 'Aktive Buchstaben', [count, all],
       group('letters-title', 'letter-toggles', ...letters.map((letter, i) => el('label', { className: 'letter-toggle' },
