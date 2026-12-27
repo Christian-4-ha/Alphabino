@@ -9,7 +9,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  # By branch, so that a manual run elsewhere, which only tests, does not displace a waiting deployment.
+  group: pages-${{ github.ref }}
   # A deployment that has begun is finished.
   cancel-in-progress: false
 

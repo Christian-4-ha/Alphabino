@@ -54,7 +54,7 @@ fremde Hände.
 
 ## Entwicklung
 
-Nötig ist Node.js ab Version 22.
+Nötig ist Node.js 22 (ab 22.22.2), 24 (ab 24.15) oder 26 und neuer.
 
 | Befehl | Zweck |
 |---|---|
@@ -64,7 +64,7 @@ Nötig ist Node.js ab Version 22.
 | `npm run build` | Typen prüfen und nach `dist/` bauen |
 | `npm run preview` | den gebauten Stand ansehen |
 | `npm run e2e` | Abläufe im Browser; vorher einmal `npx playwright install chromium` |
-| `E2E_WEBKIT=1 npm run e2e` | dasselbe zusätzlich mit WebKit, der Browserengine von Safari |
+| `E2E_WEBKIT=1 npm run e2e` | dasselbe zusätzlich mit WebKit, der Browserengine von Safari; vorher einmal `npx playwright install webkit` |
 | `npm run pictures` | Bilder aus Noto Emoji neu schreiben |
 | `npm run icons` | App-Symbole neu zeichnen |
 

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -50,11 +51,15 @@ const loadedFonts = (page: Page) => page.evaluate(() => [...document.fonts]
 /** Files that have to come from the network. */
 const isOnlyOnline = (file: string) => file === 'sw.js';
 
+async function builtFiles(): Promise<string[]> {
+  const entries = await readdir(dist, { recursive: true, withFileTypes: true });
+  return entries.filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(dist.length + 1)).sort();
+}
+
 test('everything that was built is stored for offline use', async ({ page, server }) => {
   await openFirstTime(page, server.url);
-  const entries = await readdir(dist, { recursive: true, withFileTypes: true });
-  const built = entries.filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(dist.length + 1));
-  expect(await storedFiles(page)).toEqual(built.filter((file) => !isOnlyOnline(file)).sort());
+  const built = await builtFiles();
+  expect(await storedFiles(page)).toEqual(built.filter((file) => !isOnlyOnline(file)));
   // The comparison would also succeed without them.
   for (const part of ['index.html', 'manifest.webmanifest', 'pictures/wal.svg', 'licenses/andika.txt', 'icons/apple-touch-icon.png']) {
     expect(built).toContain(part);
@@ -62,6 +67,28 @@ test('everything that was built is stored for offline use', async ({ page, serve
   // Only what German needs.
   expect(built.filter((file) => file.endsWith('.woff2')).map((file) => file.replace(/-.{8}\.woff2$/, '')).sort())
     .toEqual(['assets/andika-latin-400-normal', 'assets/andika-latin-700-normal']);
+});
+
+test('every stored file is checked against what was built', async () => {
+  const worker = readFileSync(join(dist, 'sw.js'), 'utf8');
+  const entries = [...worker.matchAll(/\{[^{}]*\burl:"([^"]+)"[^{}]*\}/g)];
+  expect(entries.map(([, url]) => url).sort()).toEqual((await builtFiles()).filter((file) => !isOnlyOnline(file)));
+  for (const [entry, url] of entries) {
+    const hash = createHash('sha384').update(readFileSync(join(dist, url))).digest('base64');
+    expect(entry).toContain(`integrity:"sha384-${hash}"`);
+  }
+});
+
+test('storing that failed at the first visit is tried again', async ({ page, server }) => {
+  server.publish(dist, { missing: ['pictures/wal.svg'] });
+  await page.goto(server.url);
+  const registrations = () => page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length);
+  const asked: string[] = [];
+  await expect.poll(() => asked.push(...server.takeRequests()) && asked).toContain('/Alphabino/pictures/wal.svg');
+  await expect.poll(registrations).toBe(0);
+  server.publish(dist);
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated');
 });
 
 test('works without a network after the first visit', async ({ page, server }) => {
@@ -111,6 +138,17 @@ test.describe('a new version', () => {
   const version = (page: Page) => page.locator('html').getAttribute('data-version');
   const waiting = (page: Page) =>
     page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state);
+  /** Opens the app until the new version is there. */
+  async function openNext(page: Page, url: string): Promise<void> {
+    // The browser tidies up some time after the last page was closed; a page opened too early keeps the old version.
+    await page.waitForTimeout(1000);
+    await expect(async () => {
+      await page.goto(url);
+      const seen = await version(page);
+      if (seen === null) await page.goto('about:blank');
+      expect(seen).toBe('next');
+    }).toPass({ intervals: [3000] });
+  }
   const comeToForeground = (page: Page) => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); });
 
   test('is fetched in the background and starts only after all pages were closed', async ({ page, context, server }, info) => {
@@ -145,18 +183,50 @@ test.describe('a new version', () => {
 
     // Offline, so that it really comes from what was stored.
     await server.stop();
-    // The browser tidies up some time after the last page was closed; a page opened too early keeps the old version.
-    await keeper.waitForTimeout(1000);
-    await expect(async () => {
-      await keeper.goto(server.url);
-      const seen = await version(keeper);
-      if (seen === null) await keeper.goto('about:blank');
-      expect(seen).toBe('next');
-    }).toPass({ intervals: [3000] });
+    await openNext(keeper, server.url);
     await expect(button(keeper, 'Willi')).toBeVisible();
     // The old version leaves nothing behind.
     const files = await storedFiles(keeper);
     expect(files.filter((file) => /^assets\/index-.*\.js$/.test(file))).toHaveLength(1);
+    await rm(folder, { recursive: true });
+  });
+
+  test('that does not fit together is refused, and fetched again later', async ({ page, context }, info) => {
+    const folder = info.outputPath('dist');
+    await buildNext(folder);
+    // Nothing comes to the rescue from the cache of the browser.
+    const server = await serve(dist, '/Alphabino/', 0);
+    await openFirstTime(page, server.url);
+    await addWilli(page);
+    const before = await storedFiles(page);
+
+    // The service worker is new already, but one file still comes from an outdated copy.
+    server.takeRequests();
+    server.publish(folder, { stale: ['index.html'] });
+    await comeToForeground(page);
+    const asked: string[] = [];
+    await expect.poll(() => asked.push(...server.takeRequests()) && asked).toContain('/Alphabino/index.html');
+    await expect.poll(() => page.evaluate(async () => {
+      const registration = (await navigator.serviceWorker.getRegistration())!;
+      return registration.installing === null;
+    })).toBe(true);
+
+    const keeper = await context.newPage();
+    await page.close();
+    await keeper.waitForTimeout(1000);
+    await keeper.goto(server.url);
+    await expect(button(keeper, 'Willi')).toBeVisible();
+    expect(await version(keeper)).toBeNull();
+    expect(await waiting(keeper)).toBeUndefined();
+    expect(await storedFiles(keeper)).toEqual(before);
+
+    server.publish(folder);
+    await comeToForeground(keeper);
+    await expect.poll(() => waiting(keeper)).toBe('installed');
+    await keeper.goto('about:blank');
+    await openNext(keeper, server.url);
+    await expect(button(keeper, 'Willi')).toBeVisible();
+    await server.stop();
     await rm(folder, { recursive: true });
   });
 

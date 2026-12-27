@@ -35,6 +35,26 @@ for (const [name, viewport] of Object.entries(sizes)) {
       await expect(page.getByRole('button', { name: 'Willi' })).toBeVisible();
     });
 
+    test.describe('in Safari', () => {
+      test.use({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Version/18.5 Mobile/15E148 Safari/604.1' });
+
+      test('the first form says that installing comes first', async ({ page }) => {
+        await page.goto('./');
+        await expect(page.getByText('zuerst installieren')).toBeInViewport({ ratio: 1 });
+        await expectFits(page);
+        await expectTapSize(page.getByRole('button').or(page.getByRole('radio')).or(page.getByRole('textbox')));
+        await createFirstChild(page, 'Willi');
+        await expect(page.getByText('zuerst installieren')).toHaveCount(0);
+      });
+
+      test('the installed app does not say so', async ({ page }) => {
+        await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); });
+        await page.goto('./');
+        await expect(page.getByLabel('Name des Kindes')).toBeVisible();
+        await expect(page.getByText('zuerst installieren')).toHaveCount(0);
+      });
+    });
+
     test('shows two and three children without scrolling', async ({ page }) => {
       await createFirstChild(page, 'Willi');
       for (const count of [2, 3]) {

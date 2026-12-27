@@ -7,9 +7,10 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 
 ## Installation
 
-- [ ] In Safari zeigen „Einstellungen“ → „Kinder“, wie Alphabino auf den Home-Bildschirm kommt.
+- [ ] Beim ersten Öffnen in Safari steht über dem Formular für das erste Kind, dass man Alphabino am besten zuerst
+      installiert. Mit „Teilen“ und „Zum Home-Bildschirm“ klappt das, ohne vorher ein Kind anzulegen.
 - [ ] Nach dem Installieren sind Symbol und Name gut zu erkennen. Alphabino öffnet sich ohne Adresszeile.
-- [ ] Der Hinweis zur Installation ist in der installierten App nicht mehr da.
+- [ ] In der installierten App ist der Hinweis nicht mehr da, auch nicht unter „Einstellungen“ → „Kinder“.
 - [ ] Nichts verschwindet hinter Uhr, Kamera-Aussparung oder dem Strich am unteren Rand.
 
 ## Ton

@@ -154,6 +154,11 @@ label img {
   min-width: 0;
 }
 
+.bar__hint {
+  max-width: 26rem;
+  line-height: 1.25;
+}
+
 /* Its button comes later; nothing moves then. */
 .bar--start {
   min-height: max(var(--tap), 3.6rem);

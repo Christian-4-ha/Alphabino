@@ -5,7 +5,8 @@ import { avatarImage } from './avatar';
 import { createChildForm } from './child-form';
 import { button, el } from './dom';
 import type { Nav, Screen } from './frame';
-import { iconButton } from './icons';
+import { icon, iconButton } from './icons';
+import { isIosTab } from './installed';
 import { menuScreen } from './menu';
 import { settingsScreen } from './settings';
 import { answerInTime, troubleMessage } from './trouble';
@@ -43,6 +44,10 @@ function showProfiles(root: HTMLElement, bar: HTMLElement, nav: Nav, profiles: P
   root.append(el('div', { className: 'stage' }, el('div', { className: 'children' }, ...cards)));
 }
 
+/** In the browser, because children and photos added there do not move into the installed app. */
+const installFirst = (): HTMLElement => el('p', { className: 'bar__hint' },
+  'Für Eltern: Am besten zuerst installieren, mit ', el('b', { className: 'with-icon' }, icon('share'), 'Teilen'), ' und „Zum Home-Bildschirm“.');
+
 /** First start: parents enter the first child without passing the gate of the settings. */
 const firstChildScreen: Screen = (root, nav) => {
   const form = createChildForm({
@@ -52,7 +57,7 @@ const firstChildScreen: Screen = (root, nav) => {
     },
   });
   root.append(
-    el('header', { className: 'bar' }, wordmark()),
+    el('header', { className: 'bar' }, wordmark(), ...(isIosTab() ? [installFirst()] : [])),
     el('div', { className: 'stage' }, form.element),
   );
   return () => form.leave();
