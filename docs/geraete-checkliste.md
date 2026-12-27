@@ -28,6 +28,8 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 - [ ] Beim ersten Aufnehmen fragt das Gerät nach dem Mikrofon. Nach „Erlauben“ läuft die Aufnahme.
 - [ ] Die Aufnahme lässt sich anhören, klingt laut genug und ist danach im Spiel zu hören.
 - [ ] Nach „Nicht erlauben“ erklärt die App, was zu tun ist.
+- [ ] Während einer Aufnahme vom Telefon aus anrufen lassen (beim iPad per FaceTime), einmal ablehnen und einmal
+      annehmen und auflegen: Alphabino hängt nicht, und eine neue Aufnahme klappt. Aufschreiben, was aus der alten wurde.
 
 ## Fotos
 
@@ -42,6 +44,15 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 - [ ] Hochkant erscheint das Bild zum Drehen. Zurück im Querformat ist alles wie vorher, auch getippter Text.
 - [ ] Langes Drücken auf Bilder und Knöpfe öffnet kein Menü und markiert nichts. Doppeltippen vergrößert nichts.
 
+## VoiceOver
+
+Einschalten unter „Einstellungen“ → „Bedienungshilfen“ → „VoiceOver“. Doppeltippen löst dann aus, was vorgelesen wurde.
+
+- [ ] „Aufnehmen“, „Kind löschen“ und „Sicherung wiederherstellen“ öffnen: Der Titel des Fensters wird vorgelesen, bei
+      Warnungen auch der Text.
+- [ ] Wischen nach links und rechts bleibt im Fenster und erreicht jeden Knopf darin, auch „Datei auswählen“.
+- [ ] Nach „Abbrechen“ geht es bei dem Knopf weiter, der das Fenster geöffnet hat.
+
 ## Ohne Internet
 
 - [ ] Alphabino einmal mit Internet öffnen und eine Minute warten. Flugmodus einschalten, WLAN ausschalten, App ganz
@@ -54,6 +65,11 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 - [ ] „Sicherung erstellen“, dann „Datei sichern“ und in „Dateien“ ablegen. Dort liegt genau eine Datei.
 - [ ] Ein Kind umbenennen, dann die Datei wiederherstellen: Der alte Name ist zurück, mit Fotos und Aufnahmen.
 - [ ] Die Datei per AirDrop an ein zweites Gerät schicken, dort in „Dateien“ ablegen und wiederherstellen.
+- [ ] Mit einer Sicherung, die in „Dateien“ liegt: Alphabino löschen, neu installieren und öffnen. Im ersten Formular auf
+      „Sicherung wiederherstellen“ tippen und die Datei auswählen: Danach stehen alle Kinder da.
+- [ ] Dasselbe beim Umzug aus dem Safari-Tab: dort sichern, installieren, in der installierten App wiederherstellen.
+- [ ] Eine Sicherung mit vielen Fotos (50 oder mehr) auf dem ältesten Gerät wiederherstellen: Es klappt ohne Absturz. Danach
+      beginnt „Buchstaben lernen“ nach wenigen Sekunden, und die Fotos erscheinen. Dauer aufschreiben.
 
 ## Neue Version
 
