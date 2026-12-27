@@ -29,6 +29,9 @@ const shapes = {
   camera: '<path d="M3.500 8.500h4L9.500 5.500h5l2 3h4v11h-17z"/><circle cx="12" cy="13.500" r="3.400"/>',
   text: '<path d="M4.500 19l5.500-14h1l5.500 14M6.500 14.500h8"/><path d="M21.300 13.300v5.700"/><circle cx="18.600" cy="16.200" r="2.700"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.500M12 7.500v.1"/>',
+  backup: '<path d="M12 4v10.500"/><path d="M7.500 10.500l4.500 4.500 4.500-4.500"/><path d="M4 15.500v4h16v-4"/>',
+  folder: '<path d="M3.500 18.500v-13h6l2 2.500h9v10.500z"/>',
+  calendar: '<path d="M4 6h16v13.500H4z"/><path d="M4 10.500h16M8.500 3.500v4M15.500 3.500v4"/>',
   waiting: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 4.200"/>',
 };
 

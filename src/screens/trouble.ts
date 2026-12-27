@@ -6,9 +6,9 @@ const ANSWER_LIMIT_MS = 5_000;
 export const SAVE_PROBLEM = 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.';
 
 /** `answer` of the storage, but rejects if it takes too long. */
-export function answerInTime<T>(answer: Promise<T>): Promise<T> {
+export function answerInTime<T>(answer: Promise<T>, limitMs = ANSWER_LIMIT_MS): Promise<T> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('The storage does not answer')), ANSWER_LIMIT_MS);
+    const timer = setTimeout(() => reject(new Error('The storage does not answer')), limitMs);
     answer.finally(() => clearTimeout(timer)).then(resolve, reject);
   });
 }

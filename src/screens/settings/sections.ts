@@ -1,6 +1,7 @@
 import type { Screen } from '../frame';
 import type { IconName } from '../icons';
 import { aboutScreen } from './about';
+import { backupScreen } from './backup';
 import { childrenScreen } from './children';
 import { lettersScreen } from './letters';
 import { soundScreen } from './sound';
@@ -18,5 +19,6 @@ export const listSections = (): Section[] => [
   { id: 'children', name: 'Kinder', icon: 'child', screen: childrenScreen },
   { id: 'letters', name: 'Buchstaben', icon: 'text', screen: lettersScreen() },
   { id: 'sound', name: 'Ton', icon: 'speaker', screen: soundScreen },
+  { id: 'backup', name: 'Sicherung', icon: 'backup', screen: backupScreen },
   { id: 'about', name: 'Über die App', icon: 'info', screen: aboutScreen },
 ];

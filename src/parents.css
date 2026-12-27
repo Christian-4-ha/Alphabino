@@ -859,6 +859,7 @@
 /* ---- Recording ---- */
 
 /* One button alone gets the whole width. */
+.dialog__buttons:has(> :only-child),
 .recorder .dialog__buttons:has(> [hidden]) {
   grid-template-columns: 1fr;
 }
@@ -954,6 +955,66 @@
   font: inherit;
   user-select: text;
   -webkit-user-select: text;
+}
+
+/* ---- Backup ---- */
+
+.backup-last {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.backup-last .icon,
+.backup-content .icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--action);
+}
+
+.backup-last.is-missing .icon {
+  color: var(--problem);
+}
+
+.backup-state:empty {
+  position: absolute;
+}
+
+.work-bar {
+  height: 0.9rem;
+  max-width: 24rem;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 1rem;
+}
+
+.work-bar span {
+  display: block;
+  height: 100%;
+  background: var(--action);
+}
+
+.dialog .work-bar {
+  max-width: none;
+}
+
+.backup-content {
+  display: grid;
+  gap: 0.35rem;
+  list-style: none;
+}
+
+.backup-content li {
+  display: flex;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.backup-content span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* ---- Dialog ---- */
