@@ -21,7 +21,7 @@ export const menuScreen = (profile: Profile): Screen => (root, nav) => {
         { className: 'who', label: `${profile.name}: Kind wechseln`, onTap: () => nav.go(profilesScreen) },
         avatarImage(profile.avatar), el('span', { className: 'who__name' }, profile.name), icon('swap'),
       ),
-      iconButton('settings', 'Einstellungen', () => nav.go(settingsScreen))),
+      iconButton('settings', 'Einstellungen', () => nav.go(settingsScreen(menuScreen(profile))))),
     el('div', { className: 'stage' }, el('div', { className: 'mode-tiles' }, ...tiles)),
   );
   return () => {};

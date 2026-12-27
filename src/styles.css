@@ -64,7 +64,10 @@ input[type='text'] {
 }
 
 h1,
+h2,
+h3,
 p,
+ul,
 fieldset,
 legend {
   margin: 0;
@@ -717,11 +720,14 @@ button.block:active {
 
 /* On an iPhone height is precious: the way back goes to the side. */
 @media (max-height: 560px) {
-  .letters {
+  .letters,
+  .gate {
     grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
   }
 
-  .letters .bar {
+  .letters .bar,
+  .gate .bar {
+    grid-area: 1 / 1;
     align-items: start;
   }
 }
@@ -773,6 +779,543 @@ button.block:active {
   }
 }
 
+/* ---- Area for parents: calmer and denser, targets of 48 px ---- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: max(48px, 2.5rem);
+  min-width: 48px;
+  padding: 0 1rem;
+  border: 2px solid currentColor;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  color: var(--action);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.button .icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  stroke-width: 3;
+}
+
+.button:active,
+.section-entry:active,
+.child-row:active {
+  background: color-mix(in srgb, currentColor 14%, var(--paper));
+}
+
+.button:disabled {
+  opacity: 0.6;
+}
+
+.button--main {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--paper);
+}
+
+.button--main:active {
+  background: var(--action-edge);
+}
+
+/* Part of the page rather than a box of its own. */
+.button--quiet {
+  justify-self: start;
+  padding: 0 0.6rem;
+  margin-left: -0.6rem;
+  border-color: transparent;
+  background: none;
+  color: var(--ink);
+}
+
+.button--danger {
+  justify-self: start;
+  color: var(--problem);
+}
+
+/* Only in dialogs: this tap does it. */
+.button--destructive {
+  border-color: var(--problem);
+  background: var(--problem);
+  color: var(--paper);
+}
+
+.button--destructive:active {
+  background: var(--ink);
+}
+
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  padding: clamp(0.9rem, 2.4dvh, 1.4rem);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+}
+
+.card h3 {
+  font-size: 1.15rem;
+  line-height: 1.2;
+}
+
+.card h3:focus {
+  outline: none;
+}
+
+.card__hint {
+  max-width: 44rem;
+  color: var(--ink-soft);
+}
+
+/* Heading with something to do on the right. */
+.card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.card__head .button {
+  margin-left: auto;
+}
+
+/* What came of a change; takes no room without text, but stays known to screen readers. */
+.note {
+  color: var(--problem);
+  font-weight: 700;
+}
+
+.note:empty {
+  position: absolute;
+}
+
+.bar--titled {
+  justify-content: start;
+}
+
+.bar h1 {
+  font-size: 1.35rem;
+}
+
+/* ---- Gate ---- */
+
+.gate__content {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) auto;
+  align-items: center;
+  gap: clamp(1.25rem, 6vw, 5rem);
+}
+
+.gate__question {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.gate__question h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.gate__exercise {
+  margin-top: var(--space-s);
+  font-size: clamp(2.2rem, 9dvh, 3.6rem);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.gate__result {
+  display: inline-block;
+  min-width: 1.7em;
+  padding: 0 0.2em;
+  border-radius: 0.25em;
+  background: var(--paper);
+  text-align: center;
+}
+
+.gate__status {
+  min-height: 2.6em;
+}
+
+.keypad {
+  --key: clamp(56px, 13.5dvh, 6rem);
+  display: grid;
+  grid-template: repeat(4, var(--key)) / repeat(3, calc(var(--key) * 1.15));
+  gap: 0.6rem;
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.key:active {
+  background: var(--sun);
+}
+
+.key--quiet {
+  background: color-mix(in srgb, var(--paper) 45%, transparent);
+}
+
+.key--main {
+  background: var(--action);
+  color: var(--paper);
+}
+
+.key--main:active {
+  background: var(--action-edge);
+}
+
+/* ---- Settings ---- */
+
+/* The list of sections stays, the content beside it scrolls. */
+.settings {
+  overflow: hidden;
+  grid-template: minmax(0, 1fr) / clamp(9.2rem, 22vw, 15rem) minmax(0, 1fr);
+  gap: clamp(0.9rem, 2.4vw, 2rem);
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.settings__side,
+.settings__content {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  padding-top: max(var(--space-m), env(safe-area-inset-top));
+  padding-bottom: max(var(--space-m), env(safe-area-inset-bottom));
+}
+
+.settings__side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.settings__side .button {
+  flex: none;
+}
+
+.settings__side h1 {
+  margin: var(--space-s) 0 0;
+  font-size: 1.15rem;
+}
+
+.settings__side nav {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.section-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: max(48px, 2.6rem);
+  padding: 0 0.7rem;
+  border-radius: var(--radius-s);
+  text-align: left;
+  line-height: 1.15;
+}
+
+.section-entry .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.section-entry[aria-current] {
+  background: var(--paper);
+  font-weight: 700;
+}
+
+.settings__content {
+  display: grid;
+  grid-template-columns: minmax(0, 52rem);
+  align-content: start;
+  gap: var(--space-m);
+  /* Room for the rings around what has the focus. */
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+}
+
+.page-head h2 {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.page-head .avatar {
+  flex: none;
+  width: 3.4rem;
+}
+
+.child-rows {
+  display: grid;
+  gap: var(--space-s);
+  list-style: none;
+}
+
+.child-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  text-align: left;
+}
+
+.child-row .avatar {
+  flex: none;
+  width: 3rem;
+}
+
+.child-row__text {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.child-row__name {
+  overflow-wrap: anywhere;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.child-row__summary {
+  color: var(--ink-soft);
+}
+
+.child-row > .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--ink-soft);
+}
+
+/* Inputs that lie invisibly over what stands for them, border included. */
+.case-mode,
+.letter-toggle {
+  position: relative;
+}
+
+.case-mode input,
+.letter-toggle input {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.case-mode:has(:focus-visible),
+.letter-toggle:has(:focus-visible) {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.case-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-s);
+}
+
+.case-mode {
+  display: grid;
+  justify-items: center;
+  padding: 0.5rem 0.2rem;
+  border: 2px solid color-mix(in srgb, var(--ink-soft) 70%, transparent);
+  border-radius: var(--radius-s);
+}
+
+.case-mode__example {
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.case-mode:has(:checked) {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--paper);
+}
+
+.letter-toggles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 6px;
+}
+
+.letter-toggle {
+  display: grid;
+  place-items: center;
+  height: max(52px, 2.8rem);
+  border: 2px dashed color-mix(in srgb, var(--ink-soft) 80%, transparent);
+  border-radius: 0.7rem;
+  padding-top: 0.4rem;
+  color: var(--ink-soft);
+  font-size: 1.3rem;
+  line-height: 1.1;
+}
+
+.case-mode .icon,
+.letter-toggle .icon {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 0.85rem;
+  height: 0.85rem;
+  stroke-width: 4;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.letter-toggle:has(:checked) {
+  border: 2px solid var(--action);
+  background: var(--action);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.case-mode:has(:checked) .icon,
+.letter-toggle:has(:checked) .icon {
+  visibility: visible;
+}
+
+/* ---- Progress of the letters ---- */
+
+.progress {
+  display: grid;
+  gap: var(--space-m);
+}
+
+.stage-group {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.stage-group__name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stage-group__name .icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--action);
+}
+
+.stage-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+
+.stage-tile {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  min-width: 3.6rem;
+  padding: 0.25rem 0.4rem 0.4rem;
+  border: 2px solid transparent;
+  border-radius: 0.7rem;
+  font-size: 1.3rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.stage-tile--secure {
+  background: var(--action);
+  color: var(--paper);
+}
+
+.stage-tile--practising {
+  background: var(--sun);
+}
+
+.stage-tile--waiting {
+  min-width: 2.4rem;
+  padding: 0.1rem 0.3rem;
+  border: 2px dashed color-mix(in srgb, var(--ink-soft) 60%, transparent);
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+
+.dots {
+  display: flex;
+  gap: 3px;
+}
+
+.dots span {
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.dots .is-reached {
+  background: currentColor;
+}
+
+/* ---- Dialog ---- */
+
+.dialog {
+  width: min(30rem, 100vw - 2rem);
+  max-height: calc(100dvh - 2rem);
+  padding: clamp(1.1rem, 4dvh, 1.8rem);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  color: inherit;
+}
+
+.dialog::backdrop {
+  background: rgb(64 32 63 / 0.55);
+}
+
+.dialog[open] {
+  display: grid;
+  gap: 0.7rem;
+}
+
+.dialog h2 {
+  overflow-wrap: anywhere;
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+.dialog .problem {
+  min-height: 0;
+}
+
+.dialog__buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
 /* ---- Picture that asks to turn the device ---- */
 
 .rotate-notice {
@@ -797,6 +1340,10 @@ button.block:active {
   /* Out of reach for keyboard and screen reader as well; what was entered stays. */
   #app {
     visibility: hidden;
+  }
+
+  .dialog::backdrop {
+    background: none;
   }
 }
 

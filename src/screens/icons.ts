@@ -12,6 +12,15 @@ const shapes = {
   nextLetter:
     '<rect x="2" y="5.500" width="13" height="13" rx="3.200"/><path d="M5.800 15.200l2.700-6.600 2.700 6.600M6.800 13h3.400" stroke-width="1.900"/><path d="M18.500 8l4 4-4 4"/>',
   check: '<path d="M5 12.5l4.700 4.700L19 7.500"/>',
+  child: '<circle cx="12" cy="8.500" r="4.500"/><path d="M4.500 20c.8-4 3.800-5.500 7.500-5.500s6.700 1.500 7.500 5.500"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  pencil: '<path d="M5 19l1-4.500L16 4.500l3.500 3.500L9.500 18z"/><path d="M13.500 7l3.500 3.500"/>',
+  trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7"/><path d="M6.500 7l1 12.500h9l1-12.500"/>',
+  forward: '<path d="M9.500 5.500l6.500 6.500-6.500 6.500"/>',
+  backspace: '<path d="M8.500 5.500H20v13H8.500L3 12z"/><path d="M11.500 9.500l5 5M16.500 9.500l-5 5"/>',
+  reset: '<path d="M5.500 9.500A7.300 7.300 0 1 1 5 14"/><path d="M5 4.500v5h5"/>',
+  practise: '<path d="M4 18.500l5-5.500 4 3 7-9"/><path d="M15 7h5v5"/>',
+  waiting: '<circle cx="12" cy="12" r="8" stroke-dasharray="3 4.200"/>',
 };
 
 export type IconName = keyof typeof shapes;

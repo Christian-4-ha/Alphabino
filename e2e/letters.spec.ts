@@ -335,6 +335,9 @@ test('a storage that cannot be read shows parents a message, and the progress st
   await button(page, 'Buchstaben lernen').tap();
   await expect(page.getByRole('alert')).toContainText('gespeicherten Daten');
   await expectFits(page);
+  await page.setViewportSize(sizes['kleines iPhone quer']);
+  await expectFits(page);
+  expect((await button(page, 'Zum Menü').boundingBox())!.x).toBeLessThan(100);
   await button(page, 'Zum Menü').tap();
   await expect(button(page, 'Buchstaben lernen')).toBeVisible();
 });

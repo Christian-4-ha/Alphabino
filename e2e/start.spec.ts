@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { addChildren, createFirstChild, expectFits, expectTapSize, fakeVoice, sizes, speechLog } from './helpers';
+import { addChildren, createFirstChild, expectFits, expectTapSize, fakeVoice, openSettings, sizes, speechLog } from './helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
 
@@ -118,12 +118,11 @@ test.describe('child form', () => {
 
 test('settings open from the profiles and the menu and lead back', async ({ page }) => {
   await createFirstChild(page, 'Willi');
-  await page.getByRole('button', { name: 'Einstellungen' }).tap();
-  await expect(page.getByRole('heading', { name: 'Einstellungen' })).toBeVisible();
-  await page.getByRole('button', { name: 'Zurück' }).tap();
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Fertig' }).tap();
   await page.getByRole('button', { name: 'Willi' }).tap();
-  await page.getByRole('button', { name: 'Einstellungen' }).tap();
-  await page.getByRole('button', { name: 'Zurück' }).tap();
+  await openSettings(page);
+  await page.getByRole('button', { name: 'Fertig' }).tap();
   await expect(page.getByRole('button', { name: 'Willi' })).toBeVisible();
 });
 

@@ -2,7 +2,7 @@ import type { Letter } from '../content';
 import { requireActive, stateOf, usableLetters, type Progress } from './progress';
 
 /** Stage from which a letter counts as secure, so asking it is a likely success. */
-const SECURE_STAGE = 4;
+export const SECURE_STAGE = 4;
 
 function pickEvenly(letters: Letter[], random: () => number): Letter {
   return letters[Math.floor(random() * letters.length)];

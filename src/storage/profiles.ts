@@ -34,6 +34,25 @@ export function saveProfile(profile: Profile): Promise<void> {
   });
 }
 
+/**
+ * Replaces a profile by what `change` makes of its newest state and returns it.
+ * Simultaneous changes come one after the other, so none is lost. Rejects if
+ * the child does not exist any more.
+ */
+export async function changeProfile(id: string, change: (profile: Profile) => Profile): Promise<Profile> {
+  let changed: Profile | undefined;
+  await changeWithMedia(async (tx) => {
+    const store = tx.objectStore('profiles');
+    const key = await store.index('id').getKey(id);
+    const old = key === undefined ? undefined : await store.get(key);
+    if (!old) throw new Error(`Unknown profile: ${id}`);
+    changed = change(old);
+    await store.put(changed, key);
+    return photoOf(old);
+  });
+  return changed!;
+}
+
 /** Also deletes the child's progress in all modes and the photo. */
 export function deleteProfile(id: string): Promise<void> {
   return changeWithMedia(async (tx) => {

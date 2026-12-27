@@ -34,7 +34,7 @@ function showProfiles(root: HTMLElement, nav: Nav, profiles: Profile[]): void {
   ));
   root.append(
     el('header', { className: 'bar' },
-      wordmark(), iconButton('settings', 'Einstellungen', () => nav.go(settingsScreen))),
+      wordmark(), iconButton('settings', 'Einstellungen', () => nav.go(settingsScreen(profilesScreen)))),
     el('div', { className: 'stage' }, el('div', { className: 'children' }, ...cards)),
   );
 }

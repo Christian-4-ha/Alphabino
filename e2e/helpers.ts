@@ -19,7 +19,7 @@ export async function createFirstChild(page: Page, name: string, animal = 'Fuchs
 interface Entry {
   store: 'profiles' | 'ownPictures' | 'media' | 'settings' | 'progress';
   value: unknown;
-  key?: string | number;
+  key?: string | number | string[];
 }
 
 /** Writes straight into the storage. The page has to have been opened before. */
@@ -62,14 +62,35 @@ export async function expectFits(page: Page): Promise<void> {
   expect(problems).toEqual([]);
 }
 
-export async function expectTapSize(targets: Locator): Promise<void> {
+/** Children need 64 px, parents 48 px. */
+export async function expectTapSize(targets: Locator, smallest = 64): Promise<void> {
   expect(await targets.count()).toBeGreaterThan(0);
   for (const target of await targets.all()) {
     const box = (await target.boundingBox())!;
     // Rounded, because a pressed or moving target can be a fraction off.
-    expect(Math.round(box.width)).toBeGreaterThanOrEqual(64);
-    expect(Math.round(box.height)).toBeGreaterThanOrEqual(64);
+    expect(Math.round(box.width)).toBeGreaterThanOrEqual(smallest);
+    expect(Math.round(box.height)).toBeGreaterThanOrEqual(smallest);
   }
+}
+
+export const exercise = (page: Page): Locator => page.getByText(/^\d × \d =/);
+
+/** The two factors of the exercise at the gate of the settings. */
+export async function factors(page: Page): Promise<number[]> {
+  return (await exercise(page).textContent())!.match(/\d+/g)!.slice(0, 2).map(Number);
+}
+
+export async function enterResult(page: Page, result: number): Promise<void> {
+  for (const digit of String(result)) await page.getByRole('button', { name: digit, exact: true }).tap();
+  await page.getByRole('button', { name: 'OK' }).tap();
+}
+
+/** From the profiles or the menu through the gate into the settings. */
+export async function openSettings(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Einstellungen' }).tap();
+  const [a, b] = await factors(page);
+  await enterResult(page, a * b);
+  await expect(page.getByRole('heading', { name: 'Kinder', exact: true })).toBeVisible();
 }
 
 /** Replaces the device voice; what it is told to do ends up in `speechLog`. Speech takes `ms`. */

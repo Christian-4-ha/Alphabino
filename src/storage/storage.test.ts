@@ -7,9 +7,9 @@ import {
   changeWithMedia, deleteMedia, deleteOwnPicture, getMediaUrl, getRecording, listOwnPictures, putMedia, saveOwnPicture, setRecording,
 } from './media';
 import type { OwnPicture } from './media';
-import { deleteProfile, listProfiles, saveProfile } from './profiles';
+import { changeProfile, deleteProfile, listProfiles, saveProfile } from './profiles';
 import type { Profile } from './profiles';
-import { loadProgress, saveProgress } from './progress';
+import { deleteProgress, loadProgress, saveProgress } from './progress';
 import { getSettings, saveSettings } from './settings';
 
 const profile = (id: string, change: Partial<Profile> = {}): Profile => ({
@@ -66,7 +66,43 @@ describe('profiles', () => {
   });
 });
 
+describe('changing a profile', () => {
+  it('builds every change on the newest state, even for simultaneous calls', async () => {
+    await saveProfile(profile('a'));
+    const results = await Promise.all([
+      changeProfile('a', (p) => ({ ...p, active: [...p.active, 'O'] })),
+      changeProfile('a', (p) => ({ ...p, active: [...p.active, 'S'] })),
+      changeProfile('a', (p) => ({ ...p, caseMode: 'upper' })),
+    ]);
+    const expected = profile('a', { active: ['A', 'M', 'O', 'S'], caseMode: 'upper' });
+    expect(results[2]).toEqual(expected);
+    expect(await listProfiles()).toEqual([expected]);
+  });
+
+  it('deletes a photo only when it is replaced', async () => {
+    const photo = await putMedia(bytes(1), 'image/jpeg');
+    await saveProfile(profile('a', { avatar: { mediaId: photo } }));
+    await changeProfile('a', (p) => ({ ...p, name: 'Ben' }));
+    expect(await mediaCount()).toBe(1);
+    await changeProfile('a', (p) => ({ ...p, avatar: 'igel' }));
+    expect(await mediaCount()).toBe(0);
+  });
+
+  it('rejects for a child that is gone, and does not bring it back', async () => {
+    await expect(changeProfile('a', (p) => p)).rejects.toThrow();
+    expect(await listProfiles()).toEqual([]);
+  });
+});
+
 describe('progress', () => {
+  it('is deleted for one mode of one child', async () => {
+    for (const [id, mode] of [['a', 'letters'], ['a', 'words'], ['b', 'letters']]) await saveProgress(id, mode, progress(1));
+    await deleteProgress('a', 'letters');
+    expect(await loadProgress('a', 'letters')).toBeUndefined();
+    expect(await loadProgress('a', 'words')).toEqual(progress(1));
+    expect(await loadProgress('b', 'letters')).toEqual(progress(1));
+  });
+
   it('is kept apart by profile and mode', async () => {
     await saveProgress('a', 'letters', progress(1));
     await saveProgress('a', 'words', progress(2));
