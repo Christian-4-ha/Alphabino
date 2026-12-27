@@ -16,24 +16,33 @@ export async function createFirstChild(page: Page, name: string, animal = 'Fuchs
   await expect(page.getByRole('button', { name })).toBeVisible();
 }
 
-/** Writes further children straight into the storage. The page has to have been opened before. */
-export async function addChildren(page: Page, names: string[]): Promise<void> {
+interface Entry {
+  store: 'profiles' | 'ownPictures' | 'media' | 'settings' | 'progress';
+  value: unknown;
+  key?: string | number;
+}
+
+/** Writes straight into the storage. The page has to have been opened before. */
+export async function store(page: Page, entries: Entry[]): Promise<void> {
   await page.evaluate(async (all) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('alphabino');
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
-    const tx = db.transaction('profiles', 'readwrite');
-    for (const name of all) {
-      tx.objectStore('profiles').add({
-        id: name, name, avatar: 'katze', caseMode: 'mixed', active: ['A'], standardOverrides: {},
-      });
-    }
-    await new Promise((resolve) => { tx.oncomplete = resolve; });
+    const tx = db.transaction(db.objectStoreNames, 'readwrite');
+    for (const { store: name, value, key } of all) tx.objectStore(name).put(value, key);
+    await new Promise((resolve, reject) => { tx.oncomplete = resolve; tx.onabort = reject; });
     db.close();
-  }, names);
+  }, entries);
 }
+
+export const child = (name: string, over: object = {}) => ({
+  id: name, name, avatar: 'katze', caseMode: 'mixed', active: ['A'], standardOverrides: {}, ...over,
+});
+
+export const addChildren = (page: Page, names: string[]): Promise<void> =>
+  store(page, names.map((name) => ({ store: 'profiles', value: child(name) })));
 
 /** Nothing sticks out of the window and nothing has to be scrolled. */
 export async function expectFits(page: Page): Promise<void> {
@@ -69,6 +78,8 @@ export async function fakeVoice(page: Page, ms = 50): Promise<void> {
     const log: string[] = [];
     Object.assign(window, { speechLog: log });
     Object.defineProperty(window, 'speechSynthesis', {
+      // A test may set another duration afterwards.
+      configurable: true,
       value: {
         getVoices: () => [],
         cancel: () => { log.push('cancel'); },

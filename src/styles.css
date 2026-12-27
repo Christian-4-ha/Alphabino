@@ -42,6 +42,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   overflow: hidden;
@@ -485,12 +489,286 @@ button.block:active {
   height: clamp(8rem, 42dvh, 20rem);
 }
 
-/* ---- Letters, until the mode is built ---- */
+/* ---- Letters mode ---- */
 
-.letter-preview {
-  padding: 0 3rem;
-  font-size: clamp(6rem, 40dvh, 16rem);
-  line-height: 1.4;
+/* Never scrolls, so sparks may fly out of the picture. */
+.letters {
+  overflow: hidden;
+}
+
+.letters[data-changing] .board button {
+  pointer-events: none;
+}
+
+.board {
+  container-type: size;
+  min-width: 0;
+}
+
+/* Letter on the left, pictures on the right, buttons below; square where there is enough height. */
+.board__grid {
+  --gap: clamp(0.6rem, 2.4dvh, 1.25rem);
+  height: 100%;
+  display: grid;
+  grid-template: minmax(0, 50cqw) auto / repeat(2, minmax(0, 1fr));
+  align-content: center;
+  gap: var(--gap) clamp(1rem, 3vw, 2.25rem);
+}
+
+.letter-card svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: arrive 0.35s backwards;
+}
+
+.letter-card,
+.pick,
+.found {
+  position: relative;
+}
+
+.pictures,
+.picks {
+  display: grid;
+  min-height: 0;
+}
+
+.pictures > * {
+  grid-area: 1 / 1;
+}
+
+.picks {
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  transition: opacity 0.2s, visibility 0s 0.2s;
+}
+
+.picks.is-over {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.pick {
+  animation: arrive 0.35s backwards;
+}
+
+.pick:nth-child(2) {
+  animation-delay: 0.04s;
+}
+
+.pick:nth-child(3) {
+  animation-delay: 0.08s;
+}
+
+.pick:nth-child(4) {
+  animation-delay: 0.12s;
+}
+
+.pick img,
+.found img {
+  position: absolute;
+  inset: 9%;
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+}
+
+/* Photos have any shape; faces are mostly in the upper half. */
+.pick img.photo,
+.found img.photo {
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+  object-fit: cover;
+  object-position: 50% 35%;
+  border-radius: calc(var(--radius-l) * 0.7);
+}
+
+.pick.is-named {
+  z-index: 1;
+  background: var(--sun);
+  box-shadow: 0 0 0 5px var(--action), 0 var(--lift) 0 5px var(--action-edge);
+  transform: scale(1.05);
+}
+
+/* Keeps `arrive` in the list, otherwise that would start anew afterwards. */
+.pick.is-wiggling {
+  animation: arrive 0.35s backwards, wiggle 0.4s;
+}
+
+.pick.is-found {
+  visibility: hidden;
+}
+
+.solution {
+  position: relative;
+}
+
+/* Grows out of the corner in which its small box was, 48 % being the size of that box. */
+.found {
+  position: absolute;
+  inset: 0;
+  animation: grow 0.42s cubic-bezier(0.3, 1.35, 0.5, 1), rejoice 0.5s 0.42s;
+}
+
+.found[data-corner='0'] {
+  transform-origin: 0 0;
+}
+
+.found[data-corner='1'] {
+  transform-origin: 100% 0;
+}
+
+.found[data-corner='2'] {
+  transform-origin: 0 100%;
+}
+
+.found[data-corner='3'] {
+  transform-origin: 100% 100%;
+}
+
+.found.is-swapped img {
+  animation: arrive 0.35s backwards;
+}
+
+.sparks {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  pointer-events: none;
+}
+
+.spark {
+  position: absolute;
+  width: clamp(0.8rem, 3.4dvh, 1.6rem);
+  aspect-ratio: 1;
+  border-radius: 28%;
+  background: var(--sun);
+  opacity: 0;
+  animation: fly 0.8s 0.2s cubic-bezier(0.15, 0.7, 0.4, 1);
+}
+
+.spark:nth-child(3n) {
+  background: var(--berry);
+}
+
+.spark:nth-child(3n + 1) {
+  border-radius: 50%;
+  background: var(--action);
+}
+
+.spark:nth-child(even) {
+  animation-duration: 0.65s;
+}
+
+.tools {
+  display: flex;
+  justify-content: center;
+  gap: clamp(0.8rem, 2.2vw, 1.5rem);
+}
+
+.tool {
+  --size: clamp(var(--tap), 11dvh, 6rem);
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  margin-bottom: var(--lift);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  box-shadow: 0 var(--lift) 0 var(--edge);
+  color: var(--action);
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.tool .icon {
+  width: 58%;
+  height: 58%;
+}
+
+.tool:active {
+  transform: translateY(var(--lift));
+  box-shadow: 0 0 0 var(--edge);
+}
+
+.tool--more,
+.tool--next {
+  animation: arrive 0.3s 0.15s backwards;
+}
+
+.tool--next {
+  width: calc(var(--size) * 1.5);
+  background: var(--action);
+  box-shadow: 0 var(--lift) 0 var(--action-edge);
+  color: var(--paper);
+}
+
+.tool--next .icon {
+  width: 80%;
+  height: 80%;
+}
+
+.tool--next:active {
+  box-shadow: 0 0 0 var(--action-edge);
+}
+
+/* On an iPhone height is precious: the way back goes to the side. */
+@media (max-height: 560px) {
+  .letters {
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+
+  .letters .bar {
+    align-items: start;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes wiggle {
+  20%,
+  60% {
+    transform: translateX(-4%) rotate(-3deg);
+  }
+  40%,
+  80% {
+    transform: translateX(4%) rotate(3deg);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scale(0.48);
+  }
+}
+
+@keyframes rejoice {
+  30% {
+    transform: scale(1.02) rotate(-1.5deg);
+  }
+  65% {
+    transform: scale(1.02) rotate(1.5deg);
+  }
+}
+
+@keyframes fly {
+  from {
+    opacity: 1;
+    transform: rotate(var(--angle)) translateX(6cqh) scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--angle)) translateX(46cqh) rotate(160deg);
+  }
 }
 
 /* ---- Picture that asks to turn the device ---- */
@@ -546,5 +824,13 @@ button.block:active {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .pick.is-named {
+    transform: none;
+  }
+
+  .pick.is-wiggling {
+    opacity: 0.45;
   }
 }

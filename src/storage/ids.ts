@@ -12,3 +12,5 @@ export function newId(): string {
 export function newOwnPictureId(): string {
   return `own:${newId()}`;
 }
+
+export const isOwnPictureId = (id: string): boolean => id.startsWith('own:');

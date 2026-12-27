@@ -1,0 +1,158 @@
+import { getContent } from '../../content';
+import { el } from '../../screens/dom';
+import type { Nav, Screen } from '../../screens/frame';
+import { iconButton } from '../../screens/icons';
+import { menuScreen } from '../../screens/menu';
+import { answerInTime, troubleMessage } from '../../screens/trouble';
+import { loadLibrary } from '../../storage/library';
+import type { Profile } from '../../storage/profiles';
+import { loadProgress, saveProgress } from '../../storage/progress';
+import { createBoard } from './board';
+import { createGame } from './game';
+import type { Game } from './game';
+import { createImages, withoutBroken } from './images';
+import type { Images } from './images';
+import { letterFontReady } from './letter-card';
+
+export const MODE_ID = 'letters';
+
+/** No taps count while the board changes, so a double tap counts once. Matches the animations in the style sheet. */
+const CHANGE_MS = 450;
+/** Without a voice the pictures would only flash up. */
+const NAMING_MS = 700;
+
+const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
+
+async function load(profile: Profile, images: Images): Promise<Game> {
+  const content = getContent('de');
+  const [library, progress] = await answerInTime(Promise.all([
+    loadLibrary(profile, content),
+    loadProgress(profile.id, MODE_ID),
+  ]));
+  const [usable] = await Promise.all([withoutBroken(library, content, images), letterFontReady()]);
+  void images.ready(Object.values(usable.standards));
+  return createGame({
+    content, library: usable, progress, caseMode: profile.caseMode, active: profile.active, random: Math.random,
+  });
+}
+
+export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
+  root.classList.add('letters');
+  root.append(
+    el('header', { className: 'bar' },
+      el('h1', { className: 'visually-hidden' }, 'Buchstaben lernen'),
+      iconButton('home', 'Zum Menü', () => nav.go(menuScreen(profile)))),
+  );
+  const images = createImages();
+  let leave = () => {};
+  let left = false;
+  load(profile, images).then(
+    (game) => { if (!left) leave = play(root, nav, game, images, profile.id); },
+    (error: unknown) => {
+      console.error('Letters not loaded', error);
+      root.append(el('div', { className: 'stage' }, troubleMessage()));
+    },
+  );
+  return () => {
+    left = true;
+    leave();
+  };
+};
+
+/** Runs the game in `root` until the returned function is called. */
+function play(root: HTMLElement, nav: Nav, game: Game, images: Images, profileId: string): () => void {
+  const { speaker } = nav;
+  /** Changes with every tap that counts; whatever goes on by itself stops when it has changed. */
+  let turn = 0;
+  let isChanging = false;
+  let changeTimer: ReturnType<typeof setTimeout>;
+
+  function beginChange(): void {
+    isChanging = true;
+    clearTimeout(changeTimer);
+    // For the style sheet: nothing looks pressed that does not react.
+    root.dataset.changing = '';
+  }
+
+  function endChangeSoon(): void {
+    changeTimer = setTimeout(() => {
+      isChanging = false;
+      delete root.dataset.changing;
+    }, CHANGE_MS);
+  }
+
+  /** Ends the naming of the pictures. */
+  function interrupt(): void {
+    board.highlight(null);
+    turn++;
+  }
+
+  const onTap = <A extends unknown[]>(act: (...args: A) => void) => (...args: A): void => {
+    if (isChanging) return;
+    interrupt();
+    act(...args);
+  };
+
+  const board = createBoard(images, {
+    onLetter: onTap(() => { void speaker.letter(game.task.letter); }),
+    onPick: onTap((picture) => {
+      beginChange();
+      const progress = game.choose(picture);
+      if (progress) {
+        // Playing on matters more than this one answer.
+        saveProgress(profileId, MODE_ID, progress).catch((error: unknown) => console.error('Progress not saved', error));
+        board.showSolution(picture, game.pictures.length > 1);
+      } else {
+        board.wiggle(picture);
+      }
+      void speaker.picture(picture);
+      endChangeSoon();
+    }),
+    onListen: onTap(() => {
+      if (game.solved) void speaker.picture(game.shown);
+      else void nameOptions();
+    }),
+    onMore: onTap(() => {
+      beginChange();
+      game.showAnother();
+      board.showAnother(game.shown);
+      void speaker.picture(game.shown);
+      endChangeSoon();
+    }),
+    onNext: onTap(() => {
+      speaker.stop();
+      game.next();
+      void showTask();
+    }),
+  });
+
+  async function nameOptions(): Promise<void> {
+    const mine = turn;
+    for (const picture of game.task.options) {
+      board.highlight(picture);
+      await Promise.all([speaker.picture(picture), wait(NAMING_MS)]);
+      if (turn !== mine) return;
+    }
+    board.highlight(null);
+  }
+
+  async function showTask(): Promise<void> {
+    const mine = turn;
+    beginChange();
+    await images.ready(game.task.options);
+    if (turn !== mine) return;
+    board.showTask(game.task);
+    if (!board.element.isConnected) root.append(board.element);
+    endChangeSoon();
+    // Ahead of the arrow.
+    void images.ready(game.pictures);
+    await nav.announced;
+    if (turn === mine) void speaker.letter(game.task.letter);
+  }
+
+  void showTask();
+  return () => {
+    interrupt();
+    clearTimeout(changeTimer);
+  };
+}

@@ -1,0 +1,428 @@
+import { expect, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { child, expectFits, expectTapSize, fakeVoice, sizes, speechLog, store } from './helpers';
+
+test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
+
+const letterCard = (page: Page) => page.getByRole('img', { name: /^Buchstabe / });
+const picks = (page: Page) => page.locator('.pick');
+const pick = (page: Page, word: string) => page.getByRole('button', { name: word, exact: true });
+const found = (page: Page) => page.locator('.found img');
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+const more = (page: Page) => button(page, 'Noch ein Bild');
+const next = (page: Page) => button(page, 'Nächster Buchstabe');
+
+const wordsOf = (page: Page) => picks(page).evaluateAll((all) => all.map((node) => node.getAttribute('aria-label')!));
+
+/** What was really said, without cancelling and unlocking. */
+const said = async (page: Page) =>
+  (await speechLog(page)).filter((line) => line.startsWith('say ')).map((line) => line.slice(4));
+
+/** The last things said are `words`. Speech begins a moment after the tap, because a recording is looked for first. */
+const expectSaid = (page: Page, words: string[]) =>
+  expect.poll(async () => (await said(page)).slice(-words.length)).toEqual(words);
+
+/** Opens the mode for a child whose letters are `active`. */
+async function openLetters(page: Page, active: string[], over: object = {}): Promise<void> {
+  await page.goto('./');
+  await expect(page.getByLabel('Name des Kindes')).toBeVisible();
+  await store(page, [{ store: 'profiles', value: child('Willi', { active, ...over }) }]);
+  await enter(page);
+}
+
+async function enter(page: Page): Promise<void> {
+  await page.goto('./');
+  await button(page, 'Willi').tap();
+  await button(page, 'Buchstaben lernen').tap();
+  await expect(letterCard(page)).toBeVisible();
+}
+
+const progress = (page: Page) => page.evaluate(() => new Promise<{ taskCount: number; states: object } | undefined>((resolve) => {
+  const request = indexedDB.open('alphabino');
+  request.onsuccess = () => {
+    const get = request.result.transaction('progress').objectStore('progress').get(['Willi', 'letters']);
+    get.onsuccess = () => { request.result.close(); resolve(get.result); };
+  };
+}));
+
+/** Taps at once, unlike tap(), which waits until the target takes taps. */
+async function tapFast(page: Page, target: Locator, times: number): Promise<void> {
+  const box = (await target.boundingBox())!;
+  for (let i = 0; i < times; i++) await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+}
+
+/** Longer than any transition of the mode. */
+const settled = (page: Page) => page.waitForTimeout(1300);
+
+test.beforeEach(async ({ page }) => {
+  await fakeVoice(page);
+  // Always the same tasks.
+  await page.addInitScript(() => {
+    let seed = 7;
+    Math.random = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+  });
+});
+
+test('asks for a letter with four pictures and says it after the name of the mode', async ({ page }) => {
+  await openLetters(page, ['W'], { caseMode: 'both' });
+  await expect(letterCard(page)).toHaveAccessibleName('Buchstabe W w');
+  await expect(picks(page)).toHaveCount(4);
+  await expect(pick(page, 'Wal')).toBeVisible();
+  await expect(more(page)).toBeHidden();
+  await expect(next(page)).toBeHidden();
+  expect(await page.locator('.pick img').evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  await expect.poll(() => said(page)).toEqual(['Buchstaben lernen', 'W']);
+});
+
+test('a wrong picture wiggles, says its name and leaves the task open', async ({ page }) => {
+  await openLetters(page, ['W']);
+  const wrong = (await wordsOf(page)).find((word) => word !== 'Wal')!;
+  await pick(page, wrong).tap();
+  expect(await pick(page, wrong).evaluate((node) => node.getAnimations().length)).toBeGreaterThan(0);
+  await expectSaid(page, [wrong]);
+  await expect(picks(page)).toHaveCount(4);
+  await expect(next(page)).toBeHidden();
+  expect(await progress(page)).toBeUndefined();
+  // Still there to be tapped again.
+  await settled(page);
+  await pick(page, wrong).tap();
+  await expectSaid(page, [wrong, wrong]);
+
+  await pick(page, 'Wal').tap();
+  await expect(next(page)).toBeVisible();
+  await expect.poll(() => progress(page)).toMatchObject({ taskCount: 1, missesInRow: 1, states: { W: { stage: 0 } } });
+});
+
+test('the right picture grows and brings the arrow and the next letter', async ({ page }) => {
+  await openLetters(page, ['W', 'M']);
+  const letter = (await wordsOf(page)).includes('Wal') ? 'W' : 'M';
+  const word = letter === 'W' ? 'Wal' : 'Maus';
+  const small = (await pick(page, word).boundingBox())!;
+  await pick(page, word).tap();
+  await expect(found(page)).toHaveAccessibleName(word);
+  await expect(picks(page).first()).toBeHidden();
+  await settled(page);
+  expect((await page.locator('.found').boundingBox())!.width).toBeGreaterThan(small.width * 1.9);
+  await expectSaid(page, [word]);
+  await expect.poll(() => progress(page)).toMatchObject({ taskCount: 1, states: { [letter]: { stage: 1 } } });
+
+  await button(page, 'Wort anhören').tap();
+  await expectSaid(page, [word, word]);
+
+  await next(page).tap();
+  const other = letter === 'W' ? 'Maus' : 'Wal';
+  await expect(pick(page, other)).toBeVisible();
+  await expect(next(page)).toBeHidden();
+  await expect(more(page)).toBeHidden();
+  await expectSaid(page, [letter === 'W' ? 'M' : 'W']);
+});
+
+test('the arrow goes through all pictures of the letter and starts again', async ({ page }) => {
+  await openLetters(page, ['W']);
+  await pick(page, 'Wal').tap();
+  for (const word of ['Wolf', 'Wolke', 'Wurm', 'Wal', 'Wolf']) {
+    await more(page).tap();
+    await expect(found(page)).toHaveAccessibleName(word);
+    await expectSaid(page, [word]);
+  }
+  await button(page, 'Wort anhören').tap();
+  await expectSaid(page, ['Wolf']);
+  expect((await progress(page))?.taskCount).toBe(1);
+});
+
+test('a letter with a single picture has no arrow', async ({ page }) => {
+  await openLetters(page, ['Q']);
+  await pick(page, 'Qualle').tap();
+  await expect(next(page)).toBeVisible();
+  await expect(more(page)).toBeHidden();
+});
+
+test('the left speaker says the letter, before and after the solution', async ({ page }) => {
+  await openLetters(page, ['W'], { caseMode: 'lower' });
+  await expect(letterCard(page)).toHaveAccessibleName('Buchstabe w');
+  await expectSaid(page, ['W']);
+  await button(page, 'Buchstaben anhören').tap();
+  await expectSaid(page, ['W', 'W']);
+  await pick(page, 'Wal').tap();
+  await expectSaid(page, ['Wal']);
+  await button(page, 'Buchstaben anhören').tap();
+  await expectSaid(page, ['Wal', 'W']);
+});
+
+test.describe('naming the pictures', () => {
+  const named = '.pick.is-named';
+
+  test('says all four in turn and highlights each', async ({ page }) => {
+    await openLetters(page, ['W']);
+    const words = await wordsOf(page);
+    await button(page, 'Bilder anhören').tap();
+    for (const word of words) await expect(page.locator(named)).toHaveAccessibleName(word);
+    await expect(page.locator(named)).toHaveCount(0);
+    await expectSaid(page, words);
+  });
+
+  const wrongWord = async (page: Page) => (await wordsOf(page)).filter((w) => w !== 'Wal').at(-1)!;
+  for (const [what, tapAndExpect] of Object.entries({
+    'a wrong picture': async (page: Page) => {
+      const word = await wrongWord(page);
+      await pick(page, word).tap();
+      return [word];
+    },
+    'the right picture': async (page: Page) => {
+      await pick(page, 'Wal').tap();
+      return ['Wal'];
+    },
+    'the other speaker': async (page: Page) => {
+      await button(page, 'Buchstaben anhören').tap();
+      return ['W'];
+    },
+    'the way to the menu': async (page: Page) => {
+      await button(page, 'Zum Menü').tap();
+      return [];
+    },
+  })) {
+    test(`ends at once with ${what}`, async ({ page }) => {
+      await openLetters(page, ['W']);
+      await expectSaid(page, ['W']);
+      const first = (await wordsOf(page))[0];
+      await button(page, 'Bilder anhören').tap();
+      await expectSaid(page, [first]);
+      const count = (await said(page)).length;
+      const expected = await tapAndExpect(page);
+      await expect(page.locator(named)).toHaveCount(0);
+      await settled(page);
+      expect((await said(page)).slice(count)).toEqual(expected);
+    });
+  }
+});
+
+test.describe('fast taps', () => {
+  test('on the right picture count once and do not reach the buttons that appear', async ({ page }) => {
+    await openLetters(page, ['W', 'M']);
+    const word = (await wordsOf(page)).includes('Wal') ? 'Wal' : 'Maus';
+    await settled(page);
+    await tapFast(page, pick(page, word), 3);
+    await settled(page);
+    await expect(found(page)).toHaveAccessibleName(word);
+    expect((await said(page)).filter((w) => w === word)).toHaveLength(1);
+    expect((await progress(page))?.taskCount).toBe(1);
+  });
+
+  test('on the next letter skip no task and touch no picture', async ({ page }) => {
+    await openLetters(page, ['W', 'M']);
+    const letter = (await wordsOf(page)).includes('Wal') ? 'W' : 'M';
+    await pick(page, letter === 'W' ? 'Wal' : 'Maus').tap();
+    await settled(page);
+    const before = (await said(page)).length;
+    await tapFast(page, next(page), 3);
+    await settled(page);
+    expect((await said(page)).slice(before)).toEqual([letter === 'W' ? 'M' : 'W']);
+    await expect(picks(page)).toHaveCount(4);
+  });
+
+  test('on the arrow show one more picture', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await pick(page, 'Wal').tap();
+    await settled(page);
+    await tapFast(page, more(page), 2);
+    await settled(page);
+    await expect(found(page)).toHaveAccessibleName('Wolf');
+  });
+});
+
+test('never waits for the voice', async ({ page }) => {
+  await fakeVoice(page, 60_000);
+  await openLetters(page, ['W', 'M']);
+  const letter = (await wordsOf(page)).includes('Wal') ? 'W' : 'M';
+  await pick(page, letter === 'W' ? 'Wal' : 'Maus').tap({ timeout: 1500 });
+  await next(page).tap({ timeout: 1500 });
+  await expect(pick(page, letter === 'W' ? 'Maus' : 'Wal')).toBeVisible({ timeout: 1500 });
+});
+
+test('a tap before the first letter is said is not talked over', async ({ page }) => {
+  await fakeVoice(page, 4500);
+  await openLetters(page, ['W']);
+  const wrong = (await wordsOf(page)).find((word) => word !== 'Wal')!;
+  await pick(page, wrong).tap();
+  await settled(page);
+  expect(await said(page)).toEqual(['Buchstaben lernen', wrong]);
+});
+
+test('leaving before the first letter is said keeps the menu quiet', async ({ page }) => {
+  await fakeVoice(page, 4500);
+  await openLetters(page, ['W']);
+  await button(page, 'Zum Menü').tap();
+  await settled(page);
+  expect(await said(page)).toEqual(['Buchstaben lernen']);
+});
+
+test('the progress survives a reload and goes on', async ({ page }) => {
+  await openLetters(page, ['W']);
+  await pick(page, 'Wal').tap();
+  await expect.poll(async () => (await progress(page))?.taskCount).toBe(1);
+  await enter(page);
+  await pick(page, 'Wal').tap();
+  await expect.poll(() => progress(page)).toMatchObject({ taskCount: 2, states: { W: { stage: 2 } } });
+});
+
+test('goes on when parents have chosen other letters', async ({ page }) => {
+  await openLetters(page, ['W']);
+  await pick(page, 'Wal').tap();
+  await expect.poll(async () => (await progress(page))?.taskCount).toBe(1);
+  await store(page, [{ store: 'profiles', value: child('Willi', { active: ['Q'] }), key: 1 }]);
+  await enter(page);
+  await pick(page, 'Qualle').tap();
+  await expect.poll(() => progress(page)).toMatchObject({ taskCount: 2, introduced: ['W', 'Q'] });
+});
+
+test('a failed save does not stop the child', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await openLetters(page, ['W']);
+  await page.evaluate(() => {
+    IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); };
+  });
+  await pick(page, 'Wal').tap();
+  await next(page).tap();
+  await expect(pick(page, 'Wal')).toBeVisible();
+  expect(errors.join()).toContain('QuotaExceededError');
+});
+
+test('a storage that cannot be read shows parents a message, and the progress stays untouched', async ({ page }) => {
+  await openLetters(page, ['W']);
+  await button(page, 'Zum Menü').tap();
+  await page.evaluate(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      if (this.name === 'progress') throw new DOMException('broken', 'UnknownError');
+      return get.call(this, key);
+    };
+  });
+  await button(page, 'Buchstaben lernen').tap();
+  await expect(page.getByRole('alert')).toContainText('gespeicherten Daten');
+  await expectFits(page);
+  await button(page, 'Zum Menü').tap();
+  await expect(button(page, 'Buchstaben lernen')).toBeVisible();
+});
+
+test.describe('own photos', () => {
+  /** Stores a photo for W as the standard picture; `broken` files are no image at all. */
+  async function addPhoto(page: Page, id: string, word: string, [width, height]: [number, number], broken = false): Promise<void> {
+    await page.evaluate(async (photo) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: photo.width, height: photo.height });
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#5b8c5a';
+      context.fillRect(0, 0, photo.width, photo.height);
+      context.fillStyle = '#f0c8a0';
+      context.arc(photo.width / 2, photo.height * 0.4, Math.min(photo.width, photo.height) * 0.3, 0, 7);
+      context.fill();
+      const blob = await new Promise<Blob>((resolve) => { canvas.toBlob((b) => resolve(b!), 'image/jpeg'); });
+      const bytes = photo.broken ? new ArrayBuffer(50) : await blob.arrayBuffer();
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const request = indexedDB.open('alphabino');
+        request.onsuccess = () => resolve(request.result);
+      });
+      const tx = db.transaction(['media', 'ownPictures', 'settings'], 'readwrite');
+      tx.objectStore('media').put({ bytes, mime: 'image/jpeg' }, photo.id);
+      tx.objectStore('ownPictures').put({ id: photo.id, letter: 'W', word: photo.word, image: { mediaId: photo.id } });
+      tx.objectStore('settings').put({ letterAudio: 'sound', standards: { W: photo.id }, hidden: [] }, 'settings');
+      await new Promise((resolve) => { tx.oncomplete = resolve; });
+      db.close();
+    }, { id, word, width, height, broken });
+  }
+
+  test('fill their box whatever their shape', async ({ page }) => {
+    await openLetters(page, ['W']);
+    for (const [index, size] of ([[300, 1200], [1200, 300]] as [number, number][]).entries()) {
+      await addPhoto(page, `own:${index}`, `Opa Willi ${index}`, size);
+      await enter(page);
+      const box = pick(page, `Opa Willi ${index}`);
+      const [outer, inner] = [(await box.boundingBox())!, (await box.locator('img').boundingBox())!];
+      expect(inner.width).toBeLessThanOrEqual(outer.width);
+      expect(inner.height).toBeLessThanOrEqual(outer.height);
+      expect(inner.width).toBeGreaterThan(outer.width * 0.85);
+      await expect(box.locator('img')).toHaveCSS('object-fit', 'cover');
+      await expectFits(page);
+      await box.tap();
+      await expect(found(page)).toHaveAccessibleName(`Opa Willi ${index}`);
+      await settled(page);
+      await expectFits(page);
+    }
+  });
+
+  test('that cannot be shown make way for the usual picture', async ({ page }) => {
+    await openLetters(page, ['W']);
+    await addPhoto(page, 'own:broken', 'Opa Willi', [10, 10], true);
+    await enter(page);
+    await pick(page, 'Wal').tap();
+    for (const word of ['Wolf', 'Wolke', 'Wurm', 'Wal']) {
+      await more(page).tap();
+      await expect(found(page)).toHaveAccessibleName(word);
+    }
+  });
+});
+
+test('nothing moves for children who need calm', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openLetters(page, ['W']);
+  const moving = () => page.evaluate(() => document.getAnimations().length);
+  await pick(page, (await wordsOf(page)).find((word) => word !== 'Wal')!).tap();
+  expect(await moving()).toBe(0);
+  await pick(page, 'Wal').tap();
+  expect(await moving()).toBe(0);
+  await expect(next(page)).toBeVisible();
+});
+
+for (const [name, viewport] of Object.entries(sizes)) {
+  test.describe(name, () => {
+    test.use({ viewport });
+
+    if (name === 'iPhone quer') {
+      test.beforeEach(async ({ page }) => {
+        const devtools = await page.context().newCDPSession(page);
+        await devtools.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: 47, right: 47, bottom: 21 } });
+      });
+    }
+
+    test('everything fits, and every button is big enough', async ({ page }) => {
+      await openLetters(page, ['W'], { caseMode: 'both' });
+      await settled(page);
+      await expectFits(page);
+      await expectTapSize(page.getByRole('button'));
+      await pick(page, 'Wal').tap();
+      await settled(page);
+      await expectFits(page);
+      await expectTapSize(page.getByRole('button'));
+    });
+
+    test('no letter is cut off', async ({ page }) => {
+      await openLetters(page, ['W']);
+      for (const [caseMode, letter] of [['both', 'W'], ['both', 'M'], ['both', 'Q'], ['lower', 'G'], ['lower', 'J'], ['lower', 'P'], ['upper', 'Q'], ['upper', 'W']]) {
+        await store(page, [{ store: 'profiles', value: child('Willi', { active: [letter], caseMode }), key: 1 }]);
+        await enter(page);
+        const rest = await letterCard(page).evaluate((card) => {
+          const outer = card.getBoundingClientRect();
+          const svg = card.querySelector('svg')!;
+          const text = svg.querySelector('text')!;
+          // The real ink: the box of an SVG text is that of its font.
+          const context = document.createElement('canvas').getContext('2d')!;
+          const style = getComputedStyle(text);
+          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          context.wordSpacing = style.wordSpacing;
+          const ink = context.measureText(text.textContent!);
+          const m = text.getScreenCTM()!;
+          return [
+            m.e - ink.actualBoundingBoxLeft * m.a - outer.left,
+            outer.right - (m.e + ink.actualBoundingBoxRight * m.a),
+            m.f - ink.actualBoundingBoxAscent * m.d - outer.top,
+            outer.bottom - (m.f + ink.actualBoundingBoxDescent * m.d),
+          ];
+        });
+        for (const space of rest) expect(space, `${caseMode} ${letter}`).toBeGreaterThan(5);
+      }
+    });
+  });
+}
