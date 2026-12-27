@@ -30,6 +30,36 @@ const words: Record<Letter, [string, string][]> = {
   Z: [['Zebra', 'zebra'], ['Zitrone', 'zitrone'], ['Zug', 'zug'], ['Zahn', 'zahn'], ['Zwiebel', 'zwiebel'], ['Zelt', 'zelt']],
 };
 
+/** By file name. Names that begin like the word itself make no difference and are left out. */
+const otherNames: Record<string, string[]> = {
+  ameise: ['Käfer'],
+  baer: ['Teddy'], ball: ['Fußball'], biene: ['Wespe', 'Hummel'],
+  computer: ['Laptop', 'PC'], cowboy: ['Mann', 'Hut'],
+  dino: ['Saurier'], delfin: ['Fisch'], dose: ['Büchse', 'Konserve'],
+  ente: ['Vogel'], esel: ['Pferd', 'Pony'],
+  frosch: ['Kröte'],
+  gorilla: ['Affe'], gitarre: ['E-Gitarre'], gans: ['Ente', 'Schwan', 'Vogel'], gurke: ['Zucchini'],
+  hase: ['Kaninchen'], hahn: ['Gockel', 'Vogel'],
+  insel: ['Palme', 'Strand', 'Meer'], iglu: ['Schneehaus'],
+  jacke: ['Mantel', 'Anorak'],
+  katze: ['Mieze'], kuh: ['Rind'], krokodil: ['Alligator'], karotte: ['Möhre', 'Mohrrübe', 'Rübe', 'Wurzel'],
+  lama: ['Alpaka', 'Schaf'], lampe: ['Glühbirne', 'Birne'], lolli: ['Bonbon'],
+  maus: ['Ratte'], melone: ['Wassermelone'],
+  nashorn: ['Rhinozeros'], nest: ['Vogelnest', 'Eier', 'Osternest'], nuss: ['Erdnuss'],
+  otter: ['Biber', 'Fischotter', 'Seeotter'], orange: ['Apfelsine', 'Mandarine', 'Clementine'],
+  oktopus: ['Krake', 'Tintenfisch'], olive: ['Traube'],
+  pinguin: ['Vogel'], papagei: ['Vogel', 'Wellensittich', 'Ara'], pilz: ['Fliegenpilz'],
+  ring: ['Diamant'], rose: ['Blume', 'Tulpe'],
+  seehund: ['Robbe'], sofa: ['Couch', 'Lampe'],
+  tasse: ['Kaffee', 'Kakao', 'Becher'], traktor: ['Bulldog'],
+  uhu: ['Eule', 'Kauz', 'Vogel'], uboot: ['Boot', 'Schiff'], unterhose: ['Hose', 'Slip', 'Badehose'],
+  vulkan: ['Berg', 'Lava'], vase: ['Krug', 'Blumenvase', 'Topf', 'Amphore'],
+  wal: ['Blauwal', 'Fisch'], wolf: ['Hund'], wurm: ['Schlange', 'Regenwurm'],
+  xylophon: ['Glockenspiel', 'Metallophon'],
+  yak: ['Kuh', 'Büffel', 'Bulle', 'Ochse', 'Stier', 'Rind'], yoga: ['Mann', 'Frau', 'Kind', 'Buddha'],
+  zebra: ['Pferd'], zug: ['Lok', 'Eisenbahn', 'Bahn', 'Dampflok'], zwiebel: ['Knoblauch'],
+};
+
 const sounds: Record<Letter, LetterSound> = {
   A: { sound: 'aaa', name: 'A' },
   B: { sound: 'b', name: 'Be' },
@@ -70,6 +100,7 @@ export const de: Content = {
   letters,
   pictures,
   soundGroups: [['F', 'V', 'W'], ['C', 'K', 'Q'], ['J', 'Y']],
+  otherNames: Object.fromEntries(Object.entries(otherNames).map(([file, names]) => [`de:${file}`, names])),
   sounds,
   introOrder: [...'MALOSIETNRUDHBGKFWPZJVCQYX'] as Letter[],
 };

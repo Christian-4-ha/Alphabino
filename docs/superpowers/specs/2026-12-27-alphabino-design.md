@@ -76,6 +76,7 @@ Nach der richtigen Antwort:
 - Rechts stehen vier Bilder, genau eines passt. Die Reihenfolge wechselt.
 - Das passende Bild ist immer das Standardbild des Buchstabens **[Du]**. Die drei anderen sind Standardbilder anderer Buchstaben **[Vorschlag]**.
 - Buchstaben, die gleich klingen können, stehen nie als falsche Antwort daneben: F/V/W, C/K/Q, J/Y **[Vorschlag]**.
+- Ein Bild ist auch dann keine falsche Antwort, wenn sein Wort mit dem gefragten Buchstaben beginnt („Opa Willi“ unter W bei O) oder Kinder es oft so nennen (Karotte/Möhre bei M). Dann springt ein anderes Bild desselben Buchstabens ein.
 - Beim Erscheinen spricht die App den Buchstaben einmal vor **[Vorschlag]**.
 
 **Richtig:** Das Bild wird groß, die App sagt das Wort, dazu eine kurze Freude-Animation. Pfeil und „Nächster“ erscheinen.
@@ -96,7 +97,7 @@ Schutz: eine Rechenaufgabe wie 7 × 8, damit niemand eine PIN vergessen kann **[
 - **Kinder:** anlegen, ändern, löschen; Schreibweise der Buchstaben; aktive Buchstaben; Lernstand ansehen und zurücksetzen.
 - **Buchstaben:** je Buchstabe das Standardbild festlegen, eigene Fotos mit Wort hinzufügen, Bilder ausblenden, Wörter und Laut selbst aufnehmen.
 - **Ton:** Laut oder Buchstabenname.
-- **Sicherung:** alles in eine Datei speichern und wiederherstellen, auch zum Übertragen zwischen iPad und iPhone. Die Geräte gleichen sich nicht automatisch ab.
+- **Sicherung:** alles in eine Datei speichern und wiederherstellen, auch zum Übertragen zwischen iPad und iPhone. Ohne Kinder geht das Wiederherstellen direkt aus dem ersten Formular. Die Geräte gleichen sich nicht automatisch ab.
 - **Über die App:** Lizenzhinweise.
 
 Eigene Bilder gelten für alle Kinder auf dem Gerät. Das Standardbild lässt sich zusätzlich je Kind abweichend festlegen **[Vorschlag]**. Beginnt das Wort eines eigenen Bildes nicht mit dem Buchstaben, warnt die App, lässt es aber zu.

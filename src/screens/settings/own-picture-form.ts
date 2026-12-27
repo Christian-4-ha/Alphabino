@@ -12,7 +12,7 @@ import { storedImage } from '../stored-image';
 import { answerInTime, SAVE_PROBLEM } from '../trouble';
 import { letterScreen } from './letter';
 import { pictureScreen } from './picture';
-import { beginsWith, tidy } from './words';
+import { beginsWith, tidy } from '../../content/words';
 
 const WORD_LENGTH = 40;
 

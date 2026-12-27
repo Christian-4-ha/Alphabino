@@ -39,7 +39,7 @@ export function createGame({ content, library, caseMode, active, progress: store
   let progress = stored ?? emptyProgress(order, active);
 
   const newTask = () => buildTask(
-    pickLetter(progress, active, random), library.standards, content.soundGroups, caseMode, random,
+    pickLetter(progress, active, random), library.byLetter, content, caseMode, random,
   );
   let task = newTask();
   let missed = false;

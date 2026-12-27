@@ -77,6 +77,16 @@ describe('German content', () => {
     expect(content.soundGroups).toEqual([['F', 'V', 'W'], ['C', 'K', 'Q'], ['J', 'Y']]);
   });
 
+  it('knows other names of its pictures, none of them for nothing', () => {
+    for (const [id, names] of Object.entries(content.otherNames)) {
+      const picture = content.pictures.find((p) => p.id === id);
+      expect(picture, id).toBeDefined();
+      for (const name of names) expect(name[0], `${id}: ${name}`).not.toBe(picture!.letter);
+    }
+    expect(content.otherNames['de:yak']).toEqual(expect.arrayContaining(['Kuh', 'Büffel']));
+    expect(content.otherNames['de:karotte']).toContain('Möhre');
+  });
+
   it('introduces the letters in the planned order', () => {
     expect(content.introOrder.join(' ')).toBe('M A L O S I E T N R U D H B G K F W P Z J V C Q Y X');
   });

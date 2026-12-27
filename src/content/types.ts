@@ -25,6 +25,11 @@ export interface Content {
   pictures: Picture[];
   /** Letters that can sound alike and therefore must not compete by ear. */
   soundGroups: Letter[][];
+  /**
+   * What else children may call a picture, by its id. Where such a name begins
+   * with the letter asked, the picture would be a second right answer.
+   */
+  otherNames: Record<string, string[]>;
   introOrder: Letter[];
   sounds: Record<Letter, LetterSound>;
 }
