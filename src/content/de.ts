@@ -52,7 +52,7 @@ const otherNames: Record<string, string[]> = {
   ring: ['Diamant'], rose: ['Blume', 'Tulpe'],
   seehund: ['Robbe'], sofa: ['Couch', 'Lampe'],
   tasse: ['Kaffee', 'Kakao', 'Becher'], traktor: ['Bulldog'],
-  uhu: ['Eule', 'Kauz', 'Vogel'], uboot: ['Boot', 'Schiff'], unterhose: ['Hose', 'Slip', 'Badehose'],
+  uhr: ['Wanduhr'], uhu: ['Eule', 'Kauz', 'Vogel'], uboot: ['Boot', 'Schiff'], unterhose: ['Hose', 'Slip', 'Badehose'],
   vulkan: ['Berg', 'Lava'], vase: ['Krug', 'Blumenvase', 'Topf', 'Amphore'],
   wal: ['Blauwal', 'Fisch'], wolf: ['Hund'], wurm: ['Schlange', 'Regenwurm'],
   xylophon: ['Glockenspiel', 'Metallophon'],
