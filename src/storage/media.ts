@@ -8,17 +8,16 @@ export interface MediaRef {
   mediaId: string;
 }
 
-export interface OwnPicture {
-  /** From `newOwnPictureId()`. */
+/** Media that has its id already, so that saving it again after a failure does not store it twice. */
+export interface NewMedia {
   id: string;
-  letter: Letter;
-  word: string;
-  image: MediaRef;
+  bytes: ArrayBuffer;
+  mime: string;
 }
 
 export type RecordingKey = `letter:${Letter}` | `picture:${string}`;
 
-const STORES = ['profiles', 'ownPictures', 'progress', 'media', 'recordings'] as const;
+const STORES = ['profiles', 'ownPictures', 'progress', 'media', 'recordings', 'settings'] as const;
 export type MediaTransaction = IDBPTransaction<Schema, typeof STORES, 'readwrite'>;
 
 /** One object URL per media id; repeated calls would otherwise pile up memory. */
@@ -73,6 +72,13 @@ export async function changeWithMedia(change: (tx: MediaTransaction) => Promise<
   deleted.forEach(releaseUrl);
 }
 
+export const newMedia = (data: { bytes: ArrayBuffer; mime: string }): NewMedia => ({ id: newId(), ...data });
+
+/** Within the transaction of what refers to the media, so that nothing unused stays behind. */
+export async function addMedia(tx: MediaTransaction, media: NewMedia | undefined): Promise<void> {
+  if (media) await tx.objectStore('media').put({ bytes: media.bytes, mime: media.mime }, media.id);
+}
+
 export async function putMedia(bytes: ArrayBuffer, mime: string): Promise<string> {
   const id = newId();
   await (await openDatabase()).put('media', { bytes, mime }, id);
@@ -96,48 +102,29 @@ export function deleteMedia(id: string): Promise<void> {
   return changeWithMedia(async () => [id]);
 }
 
-/** In the order they were added. */
-export async function listOwnPictures(): Promise<OwnPicture[]> {
-  return (await openDatabase()).getAll('ownPictures');
-}
-
-export function saveOwnPicture(picture: OwnPicture): Promise<void> {
-  return changeWithMedia(async (tx) => {
-    const store = tx.objectStore('ownPictures');
-    const key = await store.index('id').getKey(picture.id);
-    const old = key === undefined ? undefined : await store.get(key);
-    await store.put(picture, key);
-    return old ? [old.image.mediaId] : [];
-  });
-}
-
-/** Also deletes the image and the recording of the picture. */
-export function deleteOwnPicture(id: string): Promise<void> {
-  return changeWithMedia(async (tx) => {
-    const pictures = tx.objectStore('ownPictures');
-    const recordings = tx.objectStore('recordings');
-    const key = await pictures.index('id').getKey(id);
-    if (key === undefined) return [];
-    const picture = await pictures.get(key);
-    const recording = await recordings.get(`picture:${id}`);
-    await pictures.delete(key);
-    await recordings.delete(`picture:${id}`);
-    return [picture?.image.mediaId, recording].filter((m) => m !== undefined);
-  });
-}
-
 /** Media id of the recording, or null if there is none. */
 export async function getRecording(key: RecordingKey): Promise<string | null> {
   return (await (await openDatabase()).get('recordings', key)) ?? null;
 }
 
+/** Stores a recording for `key`; the previous one is deleted. */
+export function saveRecording(key: RecordingKey, recording: NewMedia): Promise<void> {
+  return changeWithMedia(async (tx) => {
+    await addMedia(tx, recording);
+    return replaceRecording(tx, key, recording.id);
+  });
+}
+
 /** Sets, replaces or (with null) clears a recording; the previous media is deleted. */
 export function setRecording(key: RecordingKey, mediaId: string | null): Promise<void> {
-  return changeWithMedia(async (tx) => {
-    const store = tx.objectStore('recordings');
-    const old = await store.get(key);
-    if (mediaId === null) await store.delete(key);
-    else await store.put(mediaId, key);
-    return old === undefined ? [] : [old];
-  });
+  return changeWithMedia((tx) => replaceRecording(tx, key, mediaId));
+}
+
+/** Returns what is no longer needed. */
+async function replaceRecording(tx: MediaTransaction, key: RecordingKey, mediaId: string | null): Promise<string[]> {
+  const store = tx.objectStore('recordings');
+  const old = await store.get(key);
+  if (mediaId === null) await store.delete(key);
+  else await store.put(mediaId, key);
+  return old === undefined ? [] : [old];
 }

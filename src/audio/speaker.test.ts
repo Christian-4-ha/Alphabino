@@ -117,6 +117,34 @@ describe('what is played', () => {
   });
 });
 
+describe('a recording by its id', () => {
+  it('is played whatever the settings say, and true at its end', async () => {
+    const played = speaker({ getSettings: async () => ({ letterAudio: 'name', standards: {}, hidden: [] }) }).recording('m1');
+    await flush();
+    expect(audio.src).toBe('blob:m1');
+    audio.finish();
+    expect(await played).toBe(true);
+  });
+
+  it('is false when it cannot be played, without a word of the device voice', async () => {
+    const s = speaker();
+    const broken = s.recording('m1');
+    await flush();
+    audio.fail();
+    expect(await broken).toBe(false);
+    expect(await speaker({ getMediaUrl: () => Promise.reject(new Error('gone')) }).recording('m2')).toBe(false);
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it('is no failure when something else cuts it off', async () => {
+    const s = speaker();
+    const played = s.recording('m1');
+    await flush();
+    s.stop();
+    expect(await played).toBe(true);
+  });
+});
+
 describe('free text', () => {
   it('is spoken at once, so that it still belongs to the tap, and resolves at its end', async () => {
     const call = watch(speaker().say('Buchstaben lernen'));

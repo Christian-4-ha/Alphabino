@@ -1,7 +1,8 @@
 import { openDB } from 'idb';
 import type { DBSchema, IDBPDatabase } from 'idb';
 import type { Progress } from '../learning/progress';
-import type { OwnPicture, RecordingKey } from './media';
+import type { RecordingKey } from './media';
+import type { OwnPicture } from './pictures';
 import type { Profile } from './profiles';
 import type { Settings } from './settings';
 

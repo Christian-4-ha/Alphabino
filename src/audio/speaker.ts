@@ -11,6 +11,8 @@ import { getSettings } from '../storage/settings';
 export interface Speaker {
   letter(letter: Letter): Promise<void>;
   picture(picture: Picture): Promise<void>;
+  /** Only what is recorded, never the device voice. False if it could not be played. */
+  recording(mediaId: string): Promise<boolean>;
   /** Free text, always with the device voice. Starts at once, so that it still belongs to the tap. */
   say(text: string): Promise<void>;
   stop(): void;
@@ -175,6 +177,13 @@ export function createSpeaker(deps: SpeakerDeps = browserDeps()): Speaker {
       return letterAudio === 'sound' ? recordingUrl(`letter:${letter}`) : null;
     }),
     picture: (picture) => play(picture.word, () => recordingUrl(`picture:${picture.id}`)),
+    recording: async (mediaId) => {
+      const signal = nextTurn();
+      const url = await waitFor<string | null>(signal, LOOKUP_LIMIT_MS, () => null, (settle) => {
+        deps.getMediaUrl(mediaId).then(settle, () => settle(null));
+      }, null);
+      return signal.aborted || (url !== null && url !== undefined && !await playFails(signal, url));
+    },
     say: (text) => speak(nextTurn(), text),
     stop,
     hasGermanVoice: () => voice() !== undefined,

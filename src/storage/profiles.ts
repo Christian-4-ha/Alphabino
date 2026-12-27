@@ -1,8 +1,8 @@
 import type { Letter } from '../content';
 import type { CaseMode } from '../learning/task';
 import { openDatabase } from './db';
-import { changeWithMedia } from './media';
-import type { MediaRef } from './media';
+import { addMedia, changeWithMedia } from './media';
+import type { MediaRef, NewMedia } from './media';
 
 export interface Profile {
   id: string;
@@ -23,9 +23,10 @@ export async function listProfiles(): Promise<Profile[]> {
   return (await openDatabase()).getAll('profiles');
 }
 
-/** Adds or changes a profile. A replaced photo is deleted. */
-export function saveProfile(profile: Profile): Promise<void> {
+/** Adds or changes a profile, together with a new `photo` that its avatar refers to. A replaced one is deleted. */
+export function saveProfile(profile: Profile, photo?: NewMedia): Promise<void> {
   return changeWithMedia(async (tx) => {
+    await addMedia(tx, photo);
     const store = tx.objectStore('profiles');
     const key = await store.index('id').getKey(profile.id);
     const old = key === undefined ? undefined : await store.get(key);
@@ -37,15 +38,16 @@ export function saveProfile(profile: Profile): Promise<void> {
 /**
  * Replaces a profile by what `change` makes of its newest state and returns it.
  * Simultaneous changes come one after the other, so none is lost. Rejects if
- * the child does not exist any more.
+ * the child does not exist any more. A new `photo` is stored along with it.
  */
-export async function changeProfile(id: string, change: (profile: Profile) => Profile): Promise<Profile> {
+export async function changeProfile(id: string, change: (profile: Profile) => Profile, photo?: NewMedia): Promise<Profile> {
   let changed: Profile | undefined;
   await changeWithMedia(async (tx) => {
     const store = tx.objectStore('profiles');
     const key = await store.index('id').getKey(id);
     const old = key === undefined ? undefined : await store.get(key);
     if (!old) throw new Error(`Unknown profile: ${id}`);
+    await addMedia(tx, photo);
     changed = change(old);
     await store.put(changed, key);
     return photoOf(old);

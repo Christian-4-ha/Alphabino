@@ -1,4 +1,4 @@
-import type { Content, Letter, Picture } from './types';
+import type { Content, Letter, LetterSound, Picture } from './types';
 
 // [word, file name]; the first entry of a letter is its default picture.
 const words: Record<Letter, [string, string][]> = {
@@ -30,6 +30,35 @@ const words: Record<Letter, [string, string][]> = {
   Z: [['Zebra', 'zebra'], ['Zitrone', 'zitrone'], ['Zug', 'zug'], ['Zahn', 'zahn'], ['Zwiebel', 'zwiebel'], ['Zelt', 'zelt']],
 };
 
+const sounds: Record<Letter, LetterSound> = {
+  A: { sound: 'aaa', name: 'A' },
+  B: { sound: 'b', name: 'Be' },
+  C: { sound: 'k', name: 'Ce', example: 'Clown' },
+  D: { sound: 'd', name: 'De' },
+  E: { sound: 'eee', name: 'E' },
+  F: { sound: 'fff', name: 'Ef' },
+  G: { sound: 'g', name: 'Ge' },
+  H: { sound: 'h', name: 'Ha' },
+  I: { sound: 'iii', name: 'I' },
+  J: { sound: 'j', name: 'Jot', example: 'Jacke' },
+  K: { sound: 'k', name: 'Ka' },
+  L: { sound: 'lll', name: 'El' },
+  M: { sound: 'mmm', name: 'Em' },
+  N: { sound: 'nnn', name: 'En' },
+  O: { sound: 'ooo', name: 'O' },
+  P: { sound: 'p', name: 'Pe' },
+  Q: { sound: 'kw', name: 'Ku', example: 'Qualle' },
+  R: { sound: 'rrr', name: 'Er' },
+  S: { sound: 'sss', name: 'Es', example: 'Sonne' },
+  T: { sound: 't', name: 'Te' },
+  U: { sound: 'uuu', name: 'U' },
+  V: { sound: 'fff', name: 'Vau', example: 'Vogel' },
+  W: { sound: 'www', name: 'We' },
+  X: { sound: 'ks', name: 'Ix', example: 'Xylophon' },
+  Y: { sound: 'j', name: 'Ypsilon', example: 'Yak' },
+  Z: { sound: 'ts', name: 'Zet', example: 'Zebra' },
+};
+
 const letters = Object.keys(words) as Letter[];
 
 const pictures: Picture[] = letters.flatMap((letter) =>
@@ -41,5 +70,6 @@ export const de: Content = {
   letters,
   pictures,
   soundGroups: [['F', 'V', 'W'], ['C', 'K', 'Q'], ['J', 'Y']],
+  sounds,
   introOrder: [...'MALOSIETNRUDHBGKFWPZJVCQYX'] as Letter[],
 };

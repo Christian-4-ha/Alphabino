@@ -10,6 +10,14 @@ export interface Picture {
   src: string;
 }
 
+/** How a letter sounds at the beginning of its words, written for parents who record it. */
+export interface LetterSound {
+  sound: string;
+  name: string;
+  /** One of the words, where the sound may surprise. */
+  example?: string;
+}
+
 export interface Content {
   lang: 'de';
   letters: Letter[];
@@ -18,4 +26,5 @@ export interface Content {
   /** Letters that can sound alike and therefore must not compete by ear. */
   soundGroups: Letter[][];
   introOrder: Letter[];
+  sounds: Record<Letter, LetterSound>;
 }

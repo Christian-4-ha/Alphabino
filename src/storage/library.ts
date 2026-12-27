@@ -1,6 +1,7 @@
 import type { Content, Letter, Picture } from '../content';
-import { getMediaUrl, listOwnPictures } from './media';
-import type { OwnPicture } from './media';
+import { getMediaUrl } from './media';
+import { listOwnPictures, standardOf, visibleOf } from './pictures';
+import type { OwnPicture } from './pictures';
 import type { Profile } from './profiles';
 import { getSettings } from './settings';
 
@@ -26,13 +27,9 @@ export async function loadLibrary(profile: Profile, content: Content): Promise<L
   const all = [...content.pictures, ...await toPictures(own)];
 
   const entries = content.letters.map((letter): [Letter, Picture[]] => {
-    const ofLetter = all.filter((p) => p.letter === letter);
-    const visible = ofLetter.filter((p) => !settings.hidden.includes(p.id));
     // Built-in pictures come first in `all`, and every letter has one.
-    if (visible.length === 0) return [letter, ofLetter.slice(0, 1)];
-
-    const find = (id: string | undefined) => visible.find((p) => p.id === id);
-    const standard = find(profile.standardOverrides[letter]) ?? find(settings.standards[letter]) ?? visible[0];
+    const visible = visibleOf(all.filter((p) => p.letter === letter), settings.hidden);
+    const standard = standardOf(visible, profile.standardOverrides[letter], settings.standards[letter]);
     return [letter, [standard, ...visible.filter((p) => p !== standard)]];
   });
 

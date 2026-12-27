@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bytes, clearDatabase } from './db.testkit';
 import type { Progress } from '../learning/progress';
+import { getContent } from '../content';
 import { openDatabase } from './db';
 import { newId, newOwnPictureId } from './ids';
 import {
-  changeWithMedia, deleteMedia, deleteOwnPicture, getMediaUrl, getRecording, listOwnPictures, putMedia, saveOwnPicture, setRecording,
+  changeWithMedia, deleteMedia, getMediaUrl, getRecording, putMedia, saveRecording, setRecording,
 } from './media';
-import type { OwnPicture } from './media';
+import { deleteOwnPicture, listOwnPictures, saveOwnPicture } from './pictures';
+import type { OwnPicture } from './pictures';
 import { changeProfile, deleteProfile, listProfiles, saveProfile } from './profiles';
 import type { Profile } from './profiles';
 import { deleteProgress, loadProgress, saveProgress } from './progress';
@@ -55,6 +57,17 @@ describe('profiles', () => {
     await expect(getMediaUrl(second)).resolves.toMatch(/^blob:/);
     await deleteProfile('a');
     expect(await mediaCount()).toBe(0);
+  });
+
+  it('stores a new photo together with the profile', async () => {
+    const photo = (id: string) => ({ id, bytes: bytes(1), mime: 'image/jpeg' });
+    await saveProfile(profile('a', { avatar: { mediaId: 'p1' } }), photo('p1'));
+    await expect(getMediaUrl('p1')).resolves.toMatch(/^blob:/);
+    await changeProfile('a', (p) => ({ ...p, avatar: { mediaId: 'p2' } }), photo('p2'));
+    await expect(getMediaUrl('p2')).resolves.toMatch(/^blob:/);
+    expect(await mediaCount()).toBe(1);
+    await expect(changeProfile('gone', (p) => p, photo('p3'))).rejects.toThrow('gone');
+    expect(await mediaCount()).toBe(1);
   });
 
   it('keeps a photo that something else still uses', async () => {
@@ -176,7 +189,7 @@ describe('own pictures and recordings', () => {
     await setRecording('picture:own:willi', sound);
     const urls = [await getMediaUrl(image), await getMediaUrl(sound)];
     const revoke = vi.spyOn(URL, 'revokeObjectURL');
-    await deleteOwnPicture('own:willi');
+    await deleteOwnPicture('own:willi', getContent('de'));
     expect(await listOwnPictures()).toEqual([]);
     expect(await getRecording('picture:own:willi')).toBeNull();
     expect(await mediaCount()).toBe(0);
@@ -204,6 +217,14 @@ describe('own pictures and recordings', () => {
     await setRecording('letter:A', null);
     expect(await getRecording('letter:A')).toBeNull();
     expect(await mediaCount()).toBe(0);
+  });
+
+  it('stores a recording together with its media and replaces the one before', async () => {
+    const recording = (id: string) => ({ id, bytes: bytes(1), mime: 'audio/mp4' });
+    await saveRecording('letter:M', recording('r1'));
+    await saveRecording('letter:M', recording('r2'));
+    expect(await getRecording('letter:M')).toBe('r2');
+    expect(await mediaCount()).toBe(1);
   });
 
   it('changes nothing when a save fails half-way', async () => {

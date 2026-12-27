@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { bytes, clearDatabase } from './db.testkit';
 import { getContent } from '../content';
 import { loadLibrary } from './library';
-import { deleteOwnPicture, getMediaUrl, putMedia, saveOwnPicture } from './media';
+import { getMediaUrl, putMedia } from './media';
+import { deleteOwnPicture, saveOwnPicture } from './pictures';
 import type { Profile } from './profiles';
 import { saveSettings } from './settings';
 
@@ -50,7 +51,7 @@ describe('loadLibrary', () => {
   it('falls back when the chosen own picture was deleted', async () => {
     await addWilli();
     await saveSettings({ ...settings, standards: { W: 'own:willi' } });
-    await deleteOwnPicture('own:willi');
+    await deleteOwnPicture('own:willi', content);
     expect((await loadLibrary(child, content)).standards.W.id).toBe('de:wal');
   });
 

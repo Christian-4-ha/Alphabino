@@ -44,6 +44,15 @@ describe('German content', () => {
     for (const p of content.pictures) expect(p.word).not.toMatch(/^(sch|st|sp|ch|ei|eu|au|pf)/i);
   });
 
+  it('knows sound and name of every letter', () => {
+    expect(Object.keys(content.sounds)).toEqual(alphabet);
+    expect(content.sounds.M).toEqual({ sound: 'mmm', name: 'Em' });
+    for (const [letter, { sound, example }] of Object.entries(content.sounds)) {
+      expect(sound, letter).toMatch(/^[a-z]{1,3}$/);
+      if (example) expect(content.pictures.some((p) => p.letter === letter && p.word === example), letter).toBe(true);
+    }
+  });
+
   it('has unique ids of the form de:word', () => {
     const ids = content.pictures.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
