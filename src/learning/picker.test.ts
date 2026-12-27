@@ -3,19 +3,9 @@ import type { Letter } from '../content';
 import { getContent } from '../content';
 import { pickLetter } from './picker';
 import { emptyProgress, recordAnswer, type Progress, type Stage } from './progress';
+import { seeded } from './seeded';
 
 const { letters, introOrder: order } = getContent('de');
-
-/** mulberry32: small seeded generator, so the tests never flake. */
-function seeded(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 type Spec = Partial<Record<Letter, [stage: Stage, lastSeen?: number]>>;
 
