@@ -3,7 +3,7 @@ import type { Letter } from '../content';
 import { getContent } from '../content';
 import { pickLetter } from './picker';
 import { emptyProgress, recordAnswer, type Progress, type Stage } from './progress';
-import { seeded } from './seeded';
+import { seeded } from './seeded.testkit';
 
 const { letters, introOrder: order } = getContent('de');
 

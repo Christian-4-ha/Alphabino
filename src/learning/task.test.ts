@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Letter, Picture } from '../content';
 import { getContent } from '../content';
-import { seeded } from './seeded';
+import { seeded } from './seeded.testkit';
 import { buildTask, type CaseMode } from './task';
 
 const { letters, pictures, soundGroups } = getContent('de');
