@@ -1,0 +1,25 @@
+{
+  "name": "alphabino",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "pictures": "node scripts/copy-pictures.mjs"
+  },
+  "devDependencies": {
+    "@iconify-json/noto": "^1.2.10",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@fontsource/andika": "^6.0.1"
+  }
+}
