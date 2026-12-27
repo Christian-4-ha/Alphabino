@@ -96,7 +96,7 @@ test.describe('children', () => {
     await button(page, 'Kind hinzufügen').tap();
     await page.getByLabel('Name des Kindes').fill('Frieda');
     await button(page, 'Zurück').tap();
-    await expect(page.getByRole('listitem')).toHaveCount(1);
+    await expect(page.locator('.entry')).toHaveText([/Willi/]);
   });
 
   test('get another name and picture and keep everything else', async ({ page }) => {

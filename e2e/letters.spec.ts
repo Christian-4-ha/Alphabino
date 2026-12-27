@@ -22,16 +22,19 @@ const said = async (page: Page) =>
 const expectSaid = (page: Page, words: string[]) =>
   expect.poll(async () => (await said(page)).slice(-words.length)).toEqual(words);
 
+/** Does not wait for the pictures, which never arrive in some tests. */
+const visit = (page: Page) => page.goto('./', { waitUntil: 'domcontentloaded' });
+
 /** Opens the mode for a child whose letters are `active`. */
 async function openLetters(page: Page, active: string[], over: object = {}): Promise<void> {
-  await page.goto('./');
+  await visit(page);
   await expect(page.getByLabel('Name des Kindes')).toBeVisible();
   await store(page, [{ store: 'profiles', value: child('Willi', { active, ...over }) }]);
   await enter(page);
 }
 
 async function enter(page: Page): Promise<void> {
-  await page.goto('./');
+  await visit(page);
   await button(page, 'Willi').tap();
   await button(page, 'Buchstaben lernen').tap();
   await expect(letterCard(page)).toBeVisible();
@@ -288,8 +291,7 @@ test.describe('when loading hangs', () => {
   }
 
   test('pictures hold up the next letter only for a moment', async ({ page }) => {
-    // All but the picture of the child, without which the page would never count as loaded.
-    await page.route(/pictures\/(?!katze)/, () => {});
+    await page.route('**/pictures/**', () => {});
     await openLetters(page, ['W', 'M']);
     const isW = (await wordsOf(page)).includes('Wal');
     await pick(page, isW ? 'Wal' : 'Maus').tap();
