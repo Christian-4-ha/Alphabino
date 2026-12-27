@@ -14,7 +14,10 @@ export interface Speaker {
   stop(): void;
   /** Ask again on the `voiceschanged` event of `speechSynthesis`: voices can load late. */
   hasGermanVoice(): boolean;
-  /** Call from the first tap: iOS allows sound only after one. Further calls do nothing. */
+  /**
+   * Call on every tap: iOS allows sound only after one. Does nothing once it
+   * has worked, and waits for a later tap while a recording is playing.
+   */
   unlock(): void;
 }
 
@@ -33,6 +36,8 @@ const LANG = 'de-DE';
 const VOICE_LIMIT_MS = 5_000;
 /** Recordings may be up to 10 s long. */
 const RECORDING_LIMIT_MS = 12_000;
+/** A recording that has not begun by then is taken for broken. */
+const START_LIMIT_MS = 2_000;
 /** A stuck database must not keep the child waiting for the device voice. */
 const LOOKUP_LIMIT_MS = 2_000;
 /** Two samples of silence. */
@@ -117,18 +122,27 @@ export function createSpeaker(deps: SpeakerDeps = browserDeps()): Speaker {
   }
 
   /** True if the recording failed, so that the device voice has to step in. */
-  function playFails(signal: AbortSignal, url: string): Promise<boolean | undefined> {
-    const giveUp = () => {
+  async function playFails(signal: AbortSignal, url: string): Promise<boolean> {
+    const giveUp = <T>(result: T) => () => {
       audio.pause();
-      return false;
+      return result;
     };
-    return waitFor(signal, RECORDING_LIMIT_MS, giveUp, (settle) => {
-      // The checks sort out events of the previous source that were still queued.
-      audio.onended = () => { if (audio.ended) settle(false); };
-      audio.onerror = () => { if (audio.error) settle(true); };
+    let over: Promise<'ended' | 'failed'> | undefined;
+    const start = await waitFor<'playing' | 'ended' | 'failed'>(signal, START_LIMIT_MS, giveUp('failed'), (settle) => {
+      over = new Promise((resolve) => {
+        // The checks sort out events of the previous source that were still queued.
+        audio.onended = () => { if (audio.ended) resolve('ended'); };
+        audio.onerror = () => { if (audio.error) resolve('failed'); };
+      });
+      void over.then(settle);
       audio.src = url;
-      audio.play().catch(() => settle(true));
-    }, true);
+      audio.play().then(() => settle('playing'), () => settle('failed'));
+    }, 'failed');
+    if (start !== 'playing') return start === 'failed';
+    const end = await waitFor(signal, RECORDING_LIMIT_MS, giveUp('ended'), (settle) => {
+      void over?.then(settle);
+    }, 'failed');
+    return end === 'failed';
   }
 
   function play(text: string, findRecording: () => Promise<string | null>): Promise<void> {
@@ -158,7 +172,9 @@ export function createSpeaker(deps: SpeakerDeps = browserDeps()): Speaker {
     stop,
     hasGermanVoice: () => voice() !== undefined,
     unlock() {
-      if (unlocked) return;
+      // Changing the source would cut off a recording. The next tap will do as well.
+      const playing = !audio.paused && !audio.ended;
+      if (unlocked || playing) return;
       unlocked = true;
       audio.src = SILENCE;
       audio.play().catch((error: unknown) => {

@@ -27,12 +27,16 @@ class FakeSynth {
 class FakeAudio {
   src = '';
   ended = false;
+  paused = true;
   error: object | null = null;
   onended: (() => void) | null = null;
   onerror: (() => void) | null = null;
-  play = vi.fn((): Promise<void> => Promise.resolve());
-  pause = vi.fn();
-  finish() { this.ended = true; this.onended?.(); }
+  play = vi.fn((): Promise<void> => {
+    this.paused = false;
+    return Promise.resolve();
+  });
+  pause = vi.fn(() => { this.paused = true; });
+  finish() { this.ended = this.paused = true; this.onended?.(); }
   fail() { this.error = {}; this.onerror?.(); }
 }
 
@@ -188,6 +192,32 @@ describe('nothing hangs', () => {
     expect(synth.speak).not.toHaveBeenCalled();
   });
 
+  it('uses the device voice when a recording has not begun after 2 s', async () => {
+    recordings['picture:de:wal'] = 'm1';
+    audio.play.mockReturnValue(new Promise(() => {}));
+    const call = watch(speaker().picture(wal));
+    await flush();
+    audio.pause.mockClear();
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(synth.speak).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(audio.pause).toHaveBeenCalled();
+    expect(synth.spoken.map((u) => u.text)).toEqual(['Wal']);
+    expect(call.done).toBe(false);
+    synth.spoken[0].onend?.();
+    await flush();
+    expect(call.done).toBe(true);
+  });
+
+  it('uses the device voice when a recording breaks off', async () => {
+    recordings['picture:de:wal'] = 'm1';
+    void speaker().picture(wal);
+    await vi.advanceTimersByTimeAsync(3000);
+    audio.fail();
+    await flush();
+    expect(synth.spoken.map((u) => u.text)).toEqual(['Wal']);
+  });
+
   it.each([
     ['is refused', () => { audio.play.mockRejectedValue(new Error('NotAllowedError')); }],
     ['throws', () => { audio.play.mockImplementation(() => { throw new Error('broken'); }); }],
@@ -329,5 +359,33 @@ describe('unlock', () => {
     await flush();
     s.unlock();
     expect(audio.src).toBe('blob:m1');
+  });
+
+  it('does not cut off a recording that plays before the first tap, and catches up at the next tap', async () => {
+    recordings['letter:A'] = 'm1';
+    const s = speaker();
+    const call = watch(s.letter('A'));
+    await flush();
+    s.unlock();
+    await flush();
+    expect(audio.src).toBe('blob:m1');
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(call.done).toBe(false);
+    audio.finish();
+    await flush();
+    s.unlock();
+    expect(audio.src).toMatch(/^data:audio\/wav/);
+    expect(synth.spoken[0].volume).toBe(0);
+  });
+
+  it('does not cancel a voice that is speaking', async () => {
+    const s = speaker();
+    const call = watch(s.letter('A'));
+    await flush();
+    synth.cancel.mockClear();
+    s.unlock();
+    await flush();
+    expect(synth.cancel).not.toHaveBeenCalled();
+    expect(call.done).toBe(false);
   });
 });
