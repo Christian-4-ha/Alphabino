@@ -24,7 +24,7 @@ const problems: Record<BackupProblem, string> = {
   foreign: 'Das ist keine Sicherung von Alphabino. Der Name der richtigen Datei beginnt mit „alphabino-sicherung“.',
   damaged: 'Diese Sicherung ist beschädigt. Nimm eine andere, wenn du noch eine hast.',
   newer: 'Diese Sicherung kommt aus einer neueren Version von Alphabino. Aktualisiere zuerst die App: '
-    + 'Schließe sie ganz und öffne sie neu, während das Gerät mit dem Internet verbunden ist.',
+    + 'Öffne sie mit Internetverbindung, warte eine Minute, schließe sie ganz und öffne sie neu.',
   unreadable: 'Die Datei lässt sich nicht öffnen. Liegt sie in iCloud Drive? Dann lade sie zuerst auf dieses Gerät.',
   'no-space': 'Auf diesem Gerät ist zu wenig Platz. Alles ist geblieben, wie es war. Schaffe etwas Platz und versuche es noch einmal.',
   'not-restorable': 'Die Sicherung ist nicht möglich: Etwas in den Daten ließe sich später nicht wiederherstellen, zum Beispiel ein sehr '

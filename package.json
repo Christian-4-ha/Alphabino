@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
-    "pictures": "node scripts/copy-pictures.mjs"
+    "pictures": "node scripts/copy-pictures.mjs",
+    "icons": "node scripts/make-icons.mjs"
   },
   "devDependencies": {
     "@iconify-json/noto": "^1.2.10",
@@ -19,6 +20,7 @@
     "jsdom": "^31.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
   "dependencies": {

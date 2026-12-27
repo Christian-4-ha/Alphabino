@@ -47,7 +47,7 @@ function voice({ nav, leaving }: Page): HTMLElement {
   const status = el('p', { className: 'voice-status', role: 'status' });
   const help = el('div', { className: 'voice-help' },
     el('p', {}, 'So lädst du eine auf dem iPad oder iPhone:'),
-    el('ol', {},
+    el('ol', { className: 'steps' },
       el('li', {}, 'Öffne die App „Einstellungen“ und dort „Bedienungshilfen“.'),
       el('li', {}, 'Tippe auf „Gesprochene Inhalte“ und dann auf „Stimmen“. In manchen Versionen heißen die Punkte etwas anders.'),
       el('li', {}, 'Wähle „Deutsch“ und lade eine Stimme, zum Beispiel „Anna“.')),

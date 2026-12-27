@@ -138,6 +138,22 @@ test.describe('child form', () => {
   });
 });
 
+test('asks the browser to keep the data once there is a child', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.assign(window, { asked: 0 });
+    Object.defineProperty(navigator, 'storage', { value: {
+      persisted: async () => false,
+      persist: async () => { (window as unknown as { asked: number }).asked++; return true; },
+    } });
+  });
+  const asked = () => page.evaluate(() => (window as unknown as { asked: number }).asked);
+  await page.goto('./');
+  await expect(page.getByLabel('Name des Kindes')).toBeVisible();
+  expect(await asked()).toBe(0);
+  await createFirstChild(page, 'Willi');
+  await expect.poll(asked).toBe(1);
+});
+
 test('settings open from the profiles and the menu and lead back', async ({ page }) => {
   await createFirstChild(page, 'Willi');
   await openSettings(page);

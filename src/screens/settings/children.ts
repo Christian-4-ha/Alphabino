@@ -8,6 +8,7 @@ import { icon, iconButton } from '../icons';
 import { answerInTime, troubleMessage } from '../trouble';
 import { caseModes } from './case-modes';
 import { childScreen } from './child';
+import { installHint } from './install-hint';
 import { settingsPage } from './page';
 import { entry } from './parts';
 
@@ -28,6 +29,7 @@ export const childrenScreen: Screen = settingsPage('children', ({ content, nav }
       rows.length > 0
         ? el('ul', { className: 'entries', role: 'list' }, ...rows)
         : el('p', { className: 'card' }, 'Noch kein Kind angelegt.'),
+      ...installHint(),
     );
   }, () => content.append(troubleMessage()));
 });

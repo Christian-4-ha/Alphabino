@@ -8,6 +8,7 @@ import { startFrame } from './screens/frame';
 import { profilesScreen } from './screens/profiles';
 import { createRotateNotice } from './screens/rotate';
 import { listenToOtherTabs } from './storage/other-tabs';
+import { keepUpToDate } from './updates';
 
 const speaker = createSpeaker();
 
@@ -21,6 +22,9 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 
 // A game that goes on here would write old progress into restored data.
 listenToOtherTabs(() => location.reload());
+
+// While developing, a stored version would hide every change.
+if (import.meta.env.PROD) keepUpToDate();
 
 document.body.append(createRotateNotice());
 startFrame(document.querySelector<HTMLElement>('#app')!, speaker, profilesScreen);

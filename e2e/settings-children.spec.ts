@@ -367,6 +367,27 @@ test('a storage that cannot be read shows a message, and the way out stays open'
   await expect(button(page, 'Willi')).toBeVisible();
 });
 
+test.describe('the way to the home screen', () => {
+  const hint = (page: Page) => page.getByRole('region', { name: 'Auf den Home-Bildschirm' });
+
+  test('is explained to parents in a browser tab, and only there', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByLabel('Name des Kindes')).toBeVisible();
+    await expect(page.getByText('Home-Bildschirm')).toHaveCount(0);
+    await start(page, [child('Willi')]);
+    await expect(hint(page)).toContainText('Teilen');
+    await expect(hint(page)).toContainText('„Zum Home-Bildschirm“');
+    await expect(hint(page)).toContainText('Installiere Alphabino zuerst');
+  });
+
+  test('is not shown once the app is installed', async ({ page }) => {
+    await page.addInitScript(() => { Object.defineProperty(navigator, 'standalone', { value: true }); });
+    await start(page, [child('Willi')]);
+    await expect(row(page, 'Willi')).toBeVisible();
+    await expect(hint(page)).toHaveCount(0);
+  });
+});
+
 for (const [name, viewport] of Object.entries(sizes)) {
   test.describe(name, () => {
     test.use({ viewport });

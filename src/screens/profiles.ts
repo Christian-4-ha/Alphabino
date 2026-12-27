@@ -1,5 +1,6 @@
 import { listProfiles, saveProfile } from '../storage/profiles';
 import type { Profile } from '../storage/profiles';
+import { keepStorage } from '../storage/persist';
 import { avatarImage } from './avatar';
 import { createChildForm } from './child-form';
 import { button, el } from './dom';
@@ -21,7 +22,11 @@ export const profilesScreen: Screen = (root, nav) => {
   answerInTime(listProfiles()).then(
     (profiles) => {
       if (profiles.length === 0) nav.go(firstChildScreen);
-      else showProfiles(root, bar, nav, profiles);
+      else {
+        showProfiles(root, bar, nav, profiles);
+        // From the first child on there is something to lose.
+        void keepStorage();
+      }
     },
     () => root.replaceChildren(el('div', { className: 'stage' }, troubleMessage())),
   );
