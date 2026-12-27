@@ -1,0 +1,82 @@
+import { getContent } from '../content';
+import { newId } from '../storage/ids';
+import type { Profile } from '../storage/profiles';
+import { animals, avatarImage } from './avatar';
+import { el } from './dom';
+import { icon } from './icons';
+
+const NAME_LENGTH = 24;
+
+function newChild(): Profile {
+  return {
+    id: newId(),
+    name: '',
+    avatar: animals[0].file,
+    caseMode: 'mixed',
+    active: [...getContent('de').letters],
+    standardOverrides: {},
+  };
+}
+
+/**
+ * Name and picture of a child. Without `child` it makes a new one. `onSave`
+ * gets the complete profile; if it rejects, the form says so and stays usable.
+ */
+export function createChildForm(
+  { child = newChild(), onSave }: { child?: Profile; onSave(child: Profile): Promise<void> },
+): HTMLFormElement {
+  let avatar = child.avatar;
+
+  const name = el('input', {
+    id: 'child-name', className: 'text-field', type: 'text', value: child.name, maxLength: NAME_LENGTH,
+    autocomplete: 'off', autocapitalize: 'words', spellcheck: false, enterKeyHint: 'done',
+  });
+  const problem = el('p', { id: 'child-problem', className: 'problem', role: 'alert' });
+  name.setAttribute('aria-describedby', problem.id);
+  const save = el('button', { type: 'submit', className: 'action' }, icon('check'), 'Speichern');
+  const preview = el('div', { className: 'child-form__preview block' }, avatarImage(avatar));
+
+  const choices = animals.map(({ file, name: animal }) => {
+    const radio = el('input', { type: 'radio', name: 'avatar', value: file, checked: file === avatar, ariaLabel: animal });
+    radio.onchange = () => {
+      avatar = file;
+      preview.replaceChildren(avatarImage(avatar));
+    };
+    return el('label', { className: 'choice' }, radio, avatarImage(file), el('span', { className: 'choice__mark' }, icon('check')));
+  });
+
+  name.oninput = () => { problem.textContent = ''; };
+  name.onkeydown = (event) => {
+    // The key says "done": it closes the keyboard, so that the pictures come into view.
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    save.focus();
+  };
+
+  async function submit(): Promise<void> {
+    const trimmed = name.value.trim();
+    if (trimmed === '') {
+      problem.textContent = 'Bitte einen Namen eingeben.';
+      name.focus();
+      return;
+    }
+    problem.textContent = '';
+    save.disabled = true;
+    try {
+      await onSave({ ...child, name: trimmed, avatar });
+    } catch {
+      problem.textContent = 'Das Speichern hat nicht geklappt. Bitte noch einmal versuchen.';
+    } finally {
+      save.disabled = false;
+    }
+  }
+
+  return el(
+    'form',
+    { className: 'child-form', noValidate: true, onsubmit: (event) => { event.preventDefault(); void submit(); } },
+    el('div', { className: 'child-form__name' },
+      preview, el('label', { htmlFor: name.id, className: 'field-label' }, 'Name des Kindes'), name, problem, save),
+    el('fieldset', { className: 'choices' },
+      el('legend', { className: 'field-label' }, 'Bild des Kindes'), ...choices),
+  );
+}

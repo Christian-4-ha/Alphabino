@@ -1,7 +1,39 @@
 :root {
+  /* Colours: apricot sky, paper blocks, plum ink; teal is for actions. */
+  --sky: #ffdcae;
+  --hill: #fbc27e;
+  --hill-near: #f3a968;
+  --paper: #fffaf1;
+  --ink: #40203f;
+  --ink-soft: #6d4a66;
+  --edge: #d88a4d;
+  --action: #0b6b69;
+  --action-edge: #064644;
+  --sun: #ffc93f;
+  --berry: #b8324f;
+  --problem: #86122a;
+
+  --radius-s: 0.9rem;
+  --radius-m: 1.3rem;
+  --radius-l: 2rem;
+
+  --space-s: 0.5rem;
+  --space-m: 1rem;
+  --space-l: clamp(1rem, 4dvh, 2.25rem);
+
+  /* Smallest size of anything to tap, in px on purpose. */
+  --tap: 64px;
+  /* Height of the lower edge that makes blocks look like wooden toys. */
+  --lift: 0.4rem;
+
   font-family: 'Andika', sans-serif;
-  color: #263238;
-  background: #fff8e1;
+  /* 16 px on an iPhone, about 20 px on an iPad. */
+  font-size: clamp(16px, 0.95vh + 12px, 24px);
+  line-height: 1.3;
+  color: var(--ink);
+  background: var(--sky);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 *,
@@ -12,11 +44,492 @@
 
 body {
   margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  /* No double-tap zoom, no selection and no long-press menu; text fields allow it again. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
+input[type='text'] {
+  user-select: text;
+  -webkit-user-select: text;
+  -webkit-touch-callout: default;
+}
+
+h1,
+p,
+fieldset,
+legend {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+
+img,
+svg {
+  display: block;
+  -webkit-user-drag: none;
+}
+
+button img,
+label img {
+  pointer-events: none;
+}
+
+/* ---- Frame ---- */
+
 #app {
-  min-height: 100dvh;
+  height: 100dvh;
+  background:
+    radial-gradient(62vw 30vh at 14% 106%, var(--hill-near) 99.6%, transparent),
+    radial-gradient(80vw 38vh at 88% 108%, var(--hill) 99.6%, transparent),
+    var(--sky);
+}
+
+.screen {
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: none;
   display: grid;
-  place-content: center;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  grid-template-rows: auto 1fr;
+  gap: var(--space-m);
+  padding:
+    max(var(--space-m), env(safe-area-inset-top))
+    max(var(--space-l), env(safe-area-inset-right))
+    max(var(--space-m), env(safe-area-inset-bottom))
+    max(var(--space-l), env(safe-area-inset-left));
+}
+
+/* Row of buttons at the top; the last one sits on the right. */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  min-width: 0;
+}
+
+/* Everything below the bar, in the middle of the space that is left. */
+.stage {
+  grid-row: -2;
+  display: grid;
+  place-content: safe center;
+  place-items: center;
+  min-width: 0;
+}
+
+/* ---- Building blocks ---- */
+
+/* Paper block with a wooden lower edge. As a button it can be pressed. */
+.block {
+  background: var(--paper);
+  border-radius: var(--radius-l);
+  box-shadow: 0 var(--lift) 0 var(--edge);
+  margin-bottom: var(--lift);
+}
+
+button.block,
+.icon-button,
+.action,
+.who {
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+
+button.block:active {
+  transform: translateY(var(--lift));
+  box-shadow: 0 0 0 var(--edge);
+}
+
+.icon {
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Quiet square button, for example settings or back. */
+.icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: max(var(--tap), 3.6rem);
+  height: max(var(--tap), 3.6rem);
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+
+.icon-button:active,
+.who:active {
+  transform: scale(0.94);
+}
+
+/* The main button with text. */
+.action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-s);
+  min-height: max(var(--tap), 3.4rem);
+  padding: 0 1.6rem;
+  border-radius: var(--radius-m);
+  background: var(--action);
+  box-shadow: 0 var(--lift) 0 var(--action-edge);
+  margin-bottom: var(--lift);
+  color: var(--paper);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.action:active {
+  transform: translateY(var(--lift));
+  box-shadow: 0 0 0 var(--action-edge);
+}
+
+.action:disabled {
+  opacity: 0.6;
+}
+
+.text-field {
+  width: 100%;
+  min-height: max(var(--tap), 3.4rem);
+  padding: 0 1rem;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-m);
+  background: var(--paper);
+  font-size: 1.35rem;
+}
+
+.field-label {
+  font-weight: 700;
+}
+
+.problem {
+  min-height: 1.3em;
+  color: var(--problem);
+  font-weight: 700;
+}
+
+.avatar {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+}
+
+.avatar--photo {
+  object-fit: cover;
+  border-radius: var(--radius-m);
+}
+
+/* Text for parents. */
+.message {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-m);
+  max-width: 34rem;
+  padding: clamp(1.25rem, 5dvh, 2.5rem);
+}
+
+.message h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+/* ---- Name of the app as a row of blocks ---- */
+
+.wordmark {
+  display: flex;
+  gap: 0.14em;
+  font-size: clamp(1.7rem, 5.4dvh, 2.5rem);
+  line-height: 1;
+}
+
+.wordmark span {
+  display: grid;
+  place-items: center;
+  width: 1.4em;
+  height: 1.4em;
+  border-radius: 0.38em;
+  background: var(--paper);
+  box-shadow: 0 0.12em 0 var(--edge);
+}
+
+.wordmark span:nth-child(3n + 1) {
+  background: var(--berry);
+  box-shadow: 0 0.12em 0 var(--ink);
+  color: var(--paper);
+  transform: rotate(-5deg);
+}
+
+.wordmark span:nth-child(3n) {
+  background: var(--sun);
+  transform: rotate(4deg);
+}
+
+/* ---- Profiles ---- */
+
+.children {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-l);
+}
+
+.child-card {
+  width: clamp(9rem, 36dvh, 15rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.9rem 0.9rem 0.7rem;
+}
+
+/* One or two children get more room. */
+.children:not(:has(> :nth-child(3))) .child-card {
+  width: clamp(9rem, 42dvh, 19rem);
+}
+
+.child-card__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: 0.4rem;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.15;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+}
+
+.child-card__name--long {
+  font-size: 1rem;
+}
+
+/* ---- Child form ---- */
+
+.child-form {
+  display: grid;
+  grid-template-columns: minmax(0, 20rem) auto;
+  align-items: center;
+  gap: clamp(1.25rem, 5vw, 4rem);
+}
+
+.child-form__name {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.child-form__preview {
+  justify-self: center;
+  width: 11rem;
+  padding: 1.2rem;
+  margin-bottom: var(--space-m);
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, clamp(var(--tap), 18.5dvh, 8.5rem));
+  gap: clamp(0.5rem, 1.6dvh, 1rem);
+}
+
+.choices legend {
+  margin-bottom: var(--space-s);
+}
+
+.choice {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 14%;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+
+.choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choice:has(:checked) {
+  background: var(--paper);
+  box-shadow: 0 0 0 4px var(--action);
+}
+
+.choice:has(:focus-visible) {
+  outline: 4px solid var(--ink);
+  outline-offset: 6px;
+}
+
+.choice__mark {
+  display: none;
+  position: absolute;
+  top: -0.5rem;
+  right: -0.5rem;
+  padding: 0.25rem;
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--paper);
+  pointer-events: none;
+}
+
+.choice__mark .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+  stroke-width: 4;
+}
+
+.choice:has(:checked) .choice__mark {
+  display: block;
+}
+
+@media (max-height: 560px) {
+  .child-form__preview {
+    display: none;
+  }
+}
+
+/* ---- Menu ---- */
+
+/* The child itself; a tap changes to another one. */
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  min-height: max(var(--tap), 3.6rem);
+  padding: 0.3rem 1rem 0.3rem 0.6rem;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--paper) 60%, transparent);
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.who .avatar {
+  flex: none;
+  width: 2.8rem;
+}
+
+.who .icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--ink-soft);
+}
+
+.who__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mode-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-l);
+}
+
+.mode-tile {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-s);
+  padding: 1.1rem clamp(1.6rem, 7dvh, 3.5rem) 0.9rem;
+  font-size: clamp(1.35rem, 4.2dvh, 1.9rem);
+  font-weight: 700;
+}
+
+.mode-tile svg {
+  height: clamp(8rem, 42dvh, 20rem);
+}
+
+/* ---- Letters, until the mode is built ---- */
+
+.letter-preview {
+  padding: 0 3rem;
+  font-size: clamp(6rem, 40dvh, 16rem);
+  line-height: 1.4;
+}
+
+/* ---- Picture that asks to turn the device ---- */
+
+.rotate-notice {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  .rotate-notice {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: grid;
+    place-content: center;
+    background: var(--action);
+    color: var(--sun);
+  }
+
+  .rotate-notice svg {
+    width: min(84vw, 60vh);
+  }
+
+  /* Out of reach for keyboard and screen reader as well; what was entered stays. */
+  #app {
+    visibility: hidden;
+  }
+}
+
+.rotate-notice__device {
+  transform-box: view-box;
+  transform-origin: center;
+  animation: turn 3.2s ease-in-out infinite;
+}
+
+@keyframes turn {
+  0%,
+  20% {
+    transform: rotate(0);
+  }
+  50%,
+  85% {
+    transform: rotate(90deg);
+  }
+  100% {
+    transform: rotate(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

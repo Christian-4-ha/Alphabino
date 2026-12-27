@@ -117,6 +117,38 @@ describe('what is played', () => {
   });
 });
 
+describe('free text', () => {
+  it('is spoken at once, so that it still belongs to the tap, and resolves at its end', async () => {
+    const call = watch(speaker().say('Buchstaben lernen'));
+    expect(synth.spoken[0]).toMatchObject({ text: 'Buchstaben lernen', lang: 'de-DE', voice: anna });
+    await flush();
+    expect(call.done).toBe(false);
+    synth.spoken[0].onend?.();
+    await flush();
+    expect(call.done).toBe(true);
+  });
+
+  it('takes turns with letters and pictures', async () => {
+    const s = speaker();
+    const letter = watch(s.letter('A'));
+    await flush();
+    const text = watch(s.say('Hallo'));
+    await flush();
+    expect([letter.done, text.done]).toEqual([true, false]);
+    void s.picture(wal);
+    await flush();
+    expect(text.done).toBe(true);
+    expect(synth.spoken.map((u) => u.text)).toEqual(['A', 'Hallo', 'Wal']);
+  });
+
+  it('gives up after 5 s and survives a missing voice', async () => {
+    const call = watch(speaker().say('Hallo'));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(call.done).toBe(true);
+    await expect(speaker({ synth: undefined }).say('Hallo')).resolves.toBeUndefined();
+  });
+});
+
 describe('voices', () => {
   it('notices voices that load late', async () => {
     synth.voices = [];

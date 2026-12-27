@@ -4,13 +4,15 @@ import type { RecordingKey } from '../storage/media';
 import { getSettings } from '../storage/settings';
 
 /**
- * Says letters and words. A new call stops the previous one. The promises
+ * Says letters, words and other texts. A new call stops the previous one. The promises
  * resolve when the sound is over, was stopped or could not be played; they
  * never reject.
  */
 export interface Speaker {
   letter(letter: Letter): Promise<void>;
   picture(picture: Picture): Promise<void>;
+  /** Free text, always with the device voice. Starts at once, so that it still belongs to the tap. */
+  say(text: string): Promise<void>;
   stop(): void;
   /** Ask again on the `voiceschanged` event of `speechSynthesis`: voices can load late. */
   hasGermanVoice(): boolean;
@@ -109,7 +111,7 @@ export function createSpeaker(deps: SpeakerDeps = browserDeps()): Speaker {
     audio.pause();
   }
 
-  function say(signal: AbortSignal, text: string): Promise<unknown> {
+  function speak(signal: AbortSignal, text: string): Promise<void> {
     return waitFor<void>(signal, VOICE_LIMIT_MS, () => synth?.cancel(), (settle) => {
       if (!synth) return settle();
       utterance = deps.createUtterance(text);
@@ -145,16 +147,20 @@ export function createSpeaker(deps: SpeakerDeps = browserDeps()): Speaker {
     return end === 'failed';
   }
 
-  function play(text: string, findRecording: () => Promise<string | null>): Promise<void> {
+  function nextTurn(): AbortSignal {
     stop();
     turn = new AbortController();
-    const { signal } = turn;
+    return turn.signal;
+  }
+
+  function play(text: string, findRecording: () => Promise<string | null>): Promise<void> {
+    const signal = nextTurn();
     return (async () => {
       const url = await waitFor<string | null>(signal, LOOKUP_LIMIT_MS, () => null, (settle) => {
         findRecording().then(settle, () => settle(null));
       }, null);
       const failed = url ? await playFails(signal, url) : true;
-      if (failed) await say(signal, text);
+      if (failed) await speak(signal, text);
     })();
   }
 
@@ -169,6 +175,7 @@ export function createSpeaker(deps: SpeakerDeps = browserDeps()): Speaker {
       return letterAudio === 'sound' ? recordingUrl(`letter:${letter}`) : null;
     }),
     picture: (picture) => play(picture.word, () => recordingUrl(`picture:${picture.id}`)),
+    say: (text) => speak(nextTurn(), text),
     stop,
     hasGermanVoice: () => voice() !== undefined,
     unlock() {
