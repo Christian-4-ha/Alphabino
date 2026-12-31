@@ -3,6 +3,9 @@ import type { Screen } from '../frame';
 import { settingsPage } from './page';
 import { backButton, card, textButton } from './parts';
 
+/** From package.json, put in by vite.config.ts. */
+declare const __APP_VERSION__: string;
+
 const licences = [
   { title: 'Lizenz der Bilder', file: 'noto-emoji.txt' },
   { title: 'Lizenz der Schrift', file: 'andika.txt' },
@@ -14,7 +17,10 @@ export const aboutScreen: Screen = settingsPage('about', ({ content, nav }) => {
     el('header', { className: 'page-head' }, el('h2', {}, 'Über die App')),
     card('what-title', 'Alphabino', [],
       el('p', {}, 'Mit Alphabino lernen Kinder Buchstaben, bevor sie lesen können: Sie sehen einen Buchstaben, hören auf Wunsch '
-        + 'seinen Laut und suchen das Bild, das damit anfängt. Was noch schwerfällt, kommt öfter dran.')),
+        + 'seinen Laut und suchen das Bild, das damit anfängt. Oder sie sehen ein Bild und schreiben den Buchstaben mit dem Finger. '
+        + 'Was noch schwerfällt, kommt öfter dran.'),
+      // "2.0" like people call it, "2.0.1" after a repair.
+      el('p', { className: 'card__hint' }, `Version ${__APP_VERSION__.replace(/\.0$/, '')}`)),
     card('privacy-title', 'Deine Daten', [],
       el('p', {}, 'Fotos, Aufnahmen, Namen und Lernstände bleiben auf diesem Gerät. Alphabino schickt nichts davon ins Internet.')),
     card('licences-title', 'Bilder, Schrift und Laute', [],

@@ -8,7 +8,7 @@ export default defineConfig({
   testDir: '.',
   testMatch: 'freeze.ts',
   reporter: 'list',
-  timeout: 180_000,
+  timeout: 300_000,
   outputDir: '../test-results/freeze',
   use: {
     browserName: 'chromium',

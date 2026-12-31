@@ -9,6 +9,9 @@ import { defineConfig } from 'vitest/config';
 /** `--sky` in src/styles.css. */
 const SKY = '#ffdcae';
 
+/** For "Über die App". */
+const { version } = JSON.parse(await readFile(new URL('package.json', import.meta.url), 'utf8')) as { version: string };
+
 /** Where the files are when the service worker is written, which is the last step of the build. */
 let builtInto = '';
 
@@ -43,6 +46,7 @@ const precacheIntegrity: Plugin = {
 export default defineConfig({
   // Relative URLs, so the app works under any repository name.
   base: './',
+  define: { __APP_VERSION__: JSON.stringify(version) },
   plugins: [
     VitePWA({
       // Neither takes over from a running version nor reloads the page; src/updates.ts registers it.

@@ -35,9 +35,12 @@ export function openDatabase(): Promise<IDBPDatabase<Schema>> {
   };
   const opening = openDB<Schema>(NAME, VERSION, {
     /**
-     * All of it happens in one transaction: if anything in here throws, the
-     * database stays as the older version left it. saved-states/ has one of
-     * each version to try it with.
+     * All of it happens in one transaction. If this function itself throws, the
+     * database stays as the older version left it. That does not cover anything
+     * asynchronous: idb ignores a promise returned from here, and what was
+     * already converted would be kept. So a conversion with `await` has to catch
+     * every error and call `tx.abort()`, and may wait for nothing but `tx`.
+     * src/storage/saved-states.test.ts tries it with the state of each version.
      */
     upgrade(db, oldVersion, _newVersion, tx) {
       // Whoever opens the database hears of a failure; this keeps the abort from being reported again.

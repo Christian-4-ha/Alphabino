@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { openSettings, sizes } from '../e2e/helpers';
 import { button, openSection } from '../e2e/settings-helpers';
+import { openWriting, strokesOf, write } from '../e2e/writing-helpers';
 import type { Profile } from '../src/storage/profiles';
 import { dumpDatabase } from './database';
 import type { DatabaseDump } from './database';
@@ -13,10 +14,13 @@ import type { DatabaseDump } from './database';
  * Fills the running app like a family would, plays in it, and writes what it
  * has stored into the folder of its version. See README.md.
  */
-const version = process.env.STATE ?? '';
+const { version: current } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+const version = process.env.STATE ?? current.replace(/\.\d+$/, '');
 const folder = new URL(`./${version}/`, import.meta.url);
 /** They had neither pictures for certain children nor a choice before the game. */
 const isBefore12 = ['1.0', '1.1'].includes(version);
+/** They could not write. */
+const isBefore20 = isBefore12 || version === '1.2';
 
 const DAYS = ['2026-12-29T15:00:00+01:00', '2026-12-30T15:00:00+01:00'];
 /** 15 UTF-16 units that look like one character. */
@@ -132,6 +136,35 @@ async function play(page: Page, name: string, tasks: string, card?: string): Pro
   await button(page, 'Zum Menü').tap();
 }
 
+/** The same for writing. "-" is a task in which something else was written first; along the dashes it is solved then. */
+async function playWriting(page: Page, name: string, tasks: string, variant: 'Frei' | 'Nachfahren', card: string): Promise<void> {
+  await page.goto('./');
+  await button(page, name).tap();
+  await openWriting(page, variant, card);
+  const next = button(page, 'Nächster Buchstabe');
+  const settled = () => expect(page.locator('.writing[data-changing]')).toHaveCount(0);
+  for (const task of tasks) {
+    await expect(next).toBeHidden();
+    await settled();
+    const letter = (await page.locator('.shown-picture').getAttribute('aria-label'))![0].toUpperCase();
+    const way = (await page.locator('.case-sign').getAttribute('aria-label'))!;
+    const forms = ({ 'Groß schreiben': [letter], 'Klein schreiben': [letter.toLowerCase()], 'Groß und klein schreiben': [letter, letter.toLowerCase()] })[way]!;
+    if (task === '-') {
+      await write(page, strokesOf(letter === 'X' ? 'O' : 'X'));
+      await button(page, 'Fertig').tap();
+      await expect(page.locator('.field .dashes').first()).toBeVisible();
+      await settled();
+    }
+    await write(page, strokesOf(...forms));
+    await expect(next).toBeVisible();
+    await settled();
+    await next.tap();
+  }
+  await expect(next).toBeHidden();
+  await settled();
+  await button(page, 'Zum Menü').tap();
+}
+
 /** What version 1.1 has left of `name` stays beside the new progress after an update. */
 async function takeOverOldProgress(page: Page, name: string, id: string): Promise<void> {
   const dump: DatabaseDump = JSON.parse(readFileSync(new URL('./1.1/database.json', import.meta.url), 'utf8'));
@@ -145,7 +178,7 @@ async function takeOverOldProgress(page: Page, name: string, id: string): Promis
 }
 
 test('freezes what this version stores', async ({ page }) => {
-  expect(version, 'STATE=1.3 npm run freeze').toMatch(/^\d+\.\d+$/);
+  expect(version, 'STATE=1.0 FROM=../alphabino-1.0 npm run freeze').toMatch(/^\d+\.\d+$/);
   expect(existsSync(folder), 'A frozen state never changes').toBe(false);
 
   // The same tasks every time.
@@ -177,9 +210,20 @@ test('freezes what this version stores', async ({ page }) => {
     await play(page, 'Mia', '+-++++', 'Groß');
     await play(page, 'Willi', '++-+', 'Groß');
     await play(page, 'Willi', '+++', 'Klein');
+    if (!isBefore20) {
+      await playWriting(page, 'Mia', '+++++', 'Frei', 'Groß');
+      await playWriting(page, 'Willi', '+-+', 'Nachfahren', 'Klein');
+      await playWriting(page, 'Willi', '++-', 'Frei', 'Groß');
+    }
     await page.clock.setFixedTime(DAYS[1]);
     await play(page, 'Mia', '++++', 'Groß');
     await play(page, 'Willi', '-+', 'Beides');
+    if (!isBefore20) {
+      await playWriting(page, 'Mia', '+++++', 'Frei', 'Groß');
+      await playWriting(page, 'Mia', '-++', 'Nachfahren', 'Groß');
+      await playWriting(page, 'Willi', '++', 'Nachfahren', 'Beides');
+      await playWriting(page, 'Willi', '+-++', 'Frei', 'Gemischt');
+    }
     await play(page, 'Willi', '+++++', 'Gemischt');
   }
 

@@ -1,0 +1,210 @@
+{
+  "children": [
+    {
+      "name": "Willi",
+      "avatar": "image/jpeg, 1443 bytes",
+      "lastChoice": "mixed",
+      "active": "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "sees": [
+        "Willi",
+        "Omas Obstkuchen 👩🏽‍❤️‍💋‍👨🏽 🍎",
+        "Anna"
+      ],
+      "standards": {
+        "A": "Ananas",
+        "S": "Salat",
+        "W": "Willi"
+      },
+      "progress": {
+        "upper": {
+          "tasks": 7,
+          "stages": "A2 L1 N2 S0 T1",
+          "answers": "A 2:0, L 1:0, N 2:0, S 0:1, T 1:0",
+          "known": ""
+        },
+        "lower": {
+          "tasks": 5,
+          "stages": "A2 I1 M1 W1",
+          "answers": "A 2:0, I 1:0, M 1:0, W 1:0",
+          "known": ""
+        },
+        "both": {
+          "tasks": 2,
+          "stages": "O0 S1",
+          "answers": "O 0:1, S 1:0",
+          "known": ""
+        }
+      },
+      "lastVariant": "free",
+      "writing": {
+        "free": {
+          "upper": {
+            "tasks": 6,
+            "stages": "A1 M0 N1 O1 T0 W1",
+            "answers": "A 1:0, M 0:1, N 1:0, O 1:0, T 0:1, W 1:0",
+            "known": ""
+          },
+          "lower": {
+            "tasks": 1,
+            "stages": "S1",
+            "answers": "S 1:0",
+            "known": ""
+          }
+        },
+        "trace": {
+          "lower": {
+            "tasks": 3,
+            "stages": "A1 T1 W0",
+            "answers": "A 1:0, T 1:0, W 0:1",
+            "known": ""
+          },
+          "both": {
+            "tasks": 2,
+            "stages": "A1 O1",
+            "answers": "A 1:0, O 1:0",
+            "known": ""
+          }
+        }
+      }
+    },
+    {
+      "name": "Mia",
+      "avatar": "hase",
+      "lastChoice": "upper",
+      "active": "MW",
+      "sees": [
+        "Willi",
+        "Mama",
+        "Omas Obstkuchen 👩🏽‍❤️‍💋‍👨🏽 🍎",
+        "Anna"
+      ],
+      "standards": {
+        "A": "Ananas",
+        "M": "Mama",
+        "S": "Salat",
+        "W": "Willi"
+      },
+      "progress": {
+        "upper": {
+          "tasks": 20,
+          "stages": "M5 W5",
+          "answers": "M 5:0, W 4:1",
+          "known": "M"
+        },
+        "lower": {
+          "tasks": 10,
+          "stages": "M5 W4",
+          "answers": "",
+          "known": ""
+        },
+        "both": {
+          "tasks": 10,
+          "stages": "M5 W4",
+          "answers": "",
+          "known": ""
+        }
+      },
+      "lastVariant": "trace",
+      "writing": {
+        "free": {
+          "upper": {
+            "tasks": 10,
+            "stages": "M5 W5",
+            "answers": "M 5:0, W 5:0",
+            "known": "MW"
+          }
+        },
+        "trace": {
+          "upper": {
+            "tasks": 3,
+            "stages": "M1 W1",
+            "answers": "M 1:1, W 1:0",
+            "known": ""
+          }
+        }
+      }
+    },
+    {
+      "name": "Ben-Maximilian 👩🏽‍❤️‍💋‍👨🏽",
+      "avatar": "igel",
+      "lastChoice": "lower",
+      "active": "AMSOL",
+      "sees": [
+        "Willi",
+        "Anna"
+      ],
+      "standards": {
+        "A": "Ananas",
+        "S": "Seehund",
+        "W": "Willi"
+      },
+      "progress": {}
+    }
+  ],
+  "ownPictures": [
+    {
+      "letter": "W",
+      "word": "Willi",
+      "photo": "image/jpeg, 1537 bytes",
+      "for": "all",
+      "recording": "audio/mp4, 2980 bytes"
+    },
+    {
+      "letter": "M",
+      "word": "Mama",
+      "photo": "image/jpeg, 1501 bytes",
+      "for": [
+        "Mia"
+      ],
+      "recording": "audio/webm;codecs=opus, 2992 bytes"
+    },
+    {
+      "letter": "O",
+      "word": "Omas Obstkuchen 👩🏽‍❤️‍💋‍👨🏽 🍎",
+      "photo": "image/jpeg, 1253 bytes",
+      "for": [
+        "Willi",
+        "Mia"
+      ],
+      "recording": null
+    },
+    {
+      "letter": "W",
+      "word": "Windrad",
+      "photo": "image/jpeg, 1461 bytes",
+      "for": "all",
+      "recording": null
+    },
+    {
+      "letter": "L",
+      "word": "Lisa",
+      "photo": "image/jpeg, 1373 bytes",
+      "for": [],
+      "recording": null
+    },
+    {
+      "letter": "A",
+      "word": "Anna",
+      "photo": "image/jpeg, 1519 bytes",
+      "for": "undecided",
+      "recording": null
+    }
+  ],
+  "sounds": {
+    "M": "audio/mp4;codecs=mp4a.40.2, 2277 bytes",
+    "S": "audio/webm;codecs=opus, 1060 bytes"
+  },
+  "words": {
+    "Maus": "audio/webm;codecs=opus, 3958 bytes"
+  },
+  "letterAudio": "name",
+  "hidden": [
+    "Affe",
+    "Windrad"
+  ],
+  "generalStandards": {
+    "S": "Salat",
+    "W": "Willi"
+  },
+  "mediaCount": 12
+}

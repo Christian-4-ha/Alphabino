@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { child, expectTapSize, fakeVoice, lettersOf, openMode, openSettings, sizes, speechLog, store } from './helpers';
@@ -440,6 +441,9 @@ test.describe('section "Über die App"', () => {
     await start(page, [child('Willi')]);
     await openSection(page, 'Über die App');
     await expect(page.getByText(/bleiben auf diesem Gerät/)).toBeVisible();
+    // As in package.json, so that it is right in every version.
+    const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
+    await expect(page.getByText(`Version ${version.replace(/\.0$/, '')}`, { exact: true })).toBeVisible();
     await button(page, 'Lizenz der Bilder').tap();
     await expect(page.getByRole('heading', { name: 'Lizenz der Bilder' })).toBeVisible();
     await expect(page.getByText(/Apache License/).first()).toBeVisible();
