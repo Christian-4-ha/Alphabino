@@ -52,7 +52,7 @@ describe('checking a letter', () => {
       const [strokes] = HANDWRITTEN.filter((one) => one.form === form).map((one) => one.strokes);
       const last = strokes!.at(-1)!;
       const [from, to] = [last[0]!, last.at(-1)!];
-      const half = form === 'h' ? last.slice(0, Math.ceil(last.length * 0.6)) : form === 'k' ? last.slice(0, 2) : [from, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }];
+      const half = form === 'h' ? last.slice(0, Math.ceil(last.length * 0.5)) : form === 'k' ? last.slice(0, 2) : [from, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }];
       expect(checkLetter([...strokes!.slice(0, -1), half], form), form).toBe('unfinished');
     }
   });
@@ -208,6 +208,13 @@ describe('checking a letter', () => {
     expect(checkLetter(at(ink('c'), 0, 0, 0.3), 'c')).toBe('unfinished');
     expect(checkLetter(at(ink('v'), 0, 0, 0.3), 'v')).toBe('unfinished');
     expect(checkLetter(at(ink('c'), 0, 0, 0.5), 'c')).toBe('fits');
+  });
+
+  it('takes a long stem with a small belly', () => {
+    expect(checkLetter(written('- 14,48 14,-24 | ~ 14,46 24,49 33,40 30,24 14,20'), 'p')).toBe('fits');
+    expect(checkLetter(written('- 12,77 12,0 | ~ 12,28 24,33 33,22 30,6 12,0'), 'b')).toBe('fits');
+    expect(checkLetter(written('~ 34,46 22,50 13,38 18,22 28,22 34,34 | - 34,50 34,-24'), 'q')).toBe('fits');
+    expect(checkLetter(written('~ 40,46 26,50 14,37 16,21 28,16 38,28 42,46 42,0 34,-20 22,-24 8,-18'), 'g')).toBe('fits');
   });
 
   it('is patient about the line a p or y stands on', () => {

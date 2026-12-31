@@ -102,7 +102,7 @@ const SMALL_UP_TO = 68;
 const CAPITAL_FROM = 50.5;
 const SMALL_BELOW = -30;
 const CAPITAL_ABOVE = -18;
-const SMALL_FOOT_UP_TO = 0.48;
+const SMALL_FOOT_UP_TO = 0.51;
 const CAPITAL_FOOT_FROM = 0.34;
 
 function lookAlike(a: string, b: string): boolean {
@@ -129,6 +129,8 @@ function boxOf(points: readonly Point[]): Box {
   return box;
 }
 
+const around = (boxes: readonly Box[]): Box => boxOf(boxes.flatMap(({ left, right, top, bottom }) => [{ x: left, y: top }, { x: right, y: bottom }]));
+
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 const extentOf = ({ left, right, top, bottom }: Box): number => Math.max(right - left, bottom - top);
 const isLine = (stroke: readonly Point[]): boolean => extentOf(boxOf(stroke)) >= SPECK;
@@ -143,10 +145,11 @@ function turnsOf(line: readonly Point[], size: number): number {
 
 /** A mark above everything else that can be the dot of an i, be it a touch, a ring or a dash. */
 function dotOf(strokes: Strokes, lines: Strokes): { stroke: readonly Point[]; isApart: boolean } | undefined {
+  const boxes = lines.map(boxOf);
   for (const stroke of strokes) {
-    const rest = lines.filter((line) => line !== stroke);
+    const rest = boxes.filter((_, i) => lines[i] !== stroke);
     if (stroke.length === 0 || rest.length === 0) continue;
-    const [dot, body] = [boxOf(stroke), boxOf(rest.flat())];
+    const [dot, body] = [boxOf(stroke), around(rest)];
     const height = body.bottom - body.top;
     const [x, y] = [(dot.left + dot.right) / 2, (dot.top + dot.bottom) / 2];
     const isAbove = y < body.top && x > body.left - 0.4 * height && x < body.right + 0.4 * height;
@@ -284,8 +287,6 @@ export function checkLetter(strokes: Strokes, form: string): Verdict {
 /** How much larger, or higher up, the capital has to be than the small letter next to it. */
 const LARGER = 1.04;
 const HIGHER = 8;
-/** Two letters are nine strokes at most, and some more for lifting the finger in between. */
-const MOST_IN_TURNS = 14;
 /** In how many places it is tried to divide the strokes: between the letters and beside smears, but not everywhere in a scrawl. */
 const MOST_CUTS = 4;
 
@@ -309,12 +310,19 @@ export function checkPair(strokes: Strokes, letter: string): PairVerdict {
     if (!drawings.has(key)) drawings.set(key, new Drawing(part));
     return drawings.get(key)!;
   };
-  const divided = (order: Strokes, cut: number): [Strokes, Strokes] => [order.slice(0, cut), order.slice(cut)];
-  const spaceBetween = ([a, b]: [Strokes, Strokes]): number => boxOf(b.flat()).left - boxOf(a.flat()).right;
-  // The widest spaces first.
-  const cuts = inPlace.slice(1).map((_, i) => divided(inPlace, i + 1)).sort((a, b) => spaceBetween(b) - spaceBetween(a)).slice(0, MOST_CUTS);
-  // With more strokes than that a child is not writing in turns.
-  if (inTime.length <= MOST_IN_TURNS) cuts.push(...inTime.slice(1).map((_, i) => divided(inTime, i + 1)));
+  /** The strokes in two parts, where there is most space between these or least in common. */
+  const cutsOf = (order: Strokes): [Strokes, Strokes][] => {
+    const boxes = order.map(boxOf);
+    return order.slice(1)
+      .map((_, i) => {
+        const [a, b] = [around(boxes.slice(0, i + 1)), around(boxes.slice(i + 1))];
+        return { cut: i + 1, space: Math.max(b.left - a.right, a.left - b.right) };
+      })
+      .sort((a, b) => b.space - a.space)
+      .slice(0, MOST_CUTS)
+      .map(({ cut }) => [order.slice(0, cut), order.slice(cut)]);
+  };
+  const cuts = [...cutsOf(inPlace), ...cutsOf(inTime)];
   for (const [a, b] of cuts) {
     const parts = [drawingOf(a), drawingOf(b)] as const;
     for (const [capital, small] of [parts, [parts[1], parts[0]] as const]) {
