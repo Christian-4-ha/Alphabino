@@ -578,6 +578,8 @@ it('counts what restoring would replace', async () => {
 });
 
 describe('the last way to practise writing', () => {
+  beforeEach(clearDatabase);
+
   it('is part of the backup, and missing for a child that has not chosen yet', async () => {
     const children = [child('mia', { writingVariant: 'trace' }), child('ben', { writingVariant: 'free' }), child('willi')];
     for (const profile of children) await saveProfile(profile);
