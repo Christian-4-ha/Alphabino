@@ -124,6 +124,7 @@ describe('the standard', () => {
 
 describe('loadLetterSettings', () => {
   it('lists every letter with its pictures and recordings', async () => {
+    await saveProfile(child('a', {}));
     await saveOwnPicture(willi, { photo: photo('m1') });
     await setHidden('de:wolf', true, content);
     await setRecording('letter:W', 'r1');
@@ -134,11 +135,12 @@ describe('loadLetterSettings', () => {
     const { pictures } = await of('W');
     expect(pictures.map((p) => p.word)).toEqual(['Wal', 'Wolf', 'Wolke', 'Wurm', 'Willi']);
     expect(pictures[0]).toEqual({
-      id: 'de:wal', letter: 'W', word: 'Wal', image: 'pictures/wal.svg', isOwn: false, isHidden: false, isStandard: true, recording: null,
+      id: 'de:wal', letter: 'W', word: 'Wal', image: 'pictures/wal.svg', recording: null,
+      isOwn: false, audience: 'all', isUndecided: false, seenBy: ['a'], standardFor: ['a'], isHidden: false, isStandard: true,
     });
     expect(pictures[1].isHidden).toBe(true);
     expect(pictures[4]).toEqual({
-      ...willi, isOwn: true, isHidden: false, isStandard: false, recording: 'r2',
+      ...willi, isOwn: true, audience: 'all', isUndecided: true, seenBy: ['a'], standardFor: [], isHidden: false, isStandard: false, recording: 'r2',
     });
   });
 

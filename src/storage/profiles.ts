@@ -62,11 +62,15 @@ export async function changeProfile(id: string, change: (profile: Profile) => Pr
   return changed!;
 }
 
-/** Also deletes the child's progress in all modes and the photo. */
+/** Also deletes the child's progress in all modes and its photo. Own pictures stay, even if they are for no child then. */
 export function deleteProfile(id: string): Promise<void> {
   return changeWithMedia(async (tx) => {
     // An array sorts after every string, so this covers all modes of the profile.
     await tx.objectStore('progress').delete(IDBKeyRange.bound([id], [id, []]));
+    for (let cursor = await tx.objectStore('ownPictures').openCursor(); cursor; cursor = await cursor.continue()) {
+      const { profileIds, ...picture } = cursor.value;
+      if (profileIds?.includes(id)) await cursor.update({ ...picture, profileIds: profileIds.filter((other) => other !== id) });
+    }
     const store = tx.objectStore('profiles');
     const key = await store.index('id').getKey(id);
     if (key === undefined) return [];

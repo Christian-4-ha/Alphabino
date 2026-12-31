@@ -1,4 +1,5 @@
 import type { Content, Letter, Picture } from '../content';
+import { isFor } from './audience';
 import { listOwnPictures, standardOf, visibleOf } from './pictures';
 import type { Profile } from './profiles';
 import { getSettings } from './settings';
@@ -11,14 +12,16 @@ export interface Library {
 }
 
 /**
- * The pictures `profile` gets to see: built-in and own ones, without the hidden
- * ones. Photos are not read yet: hundreds of them would take a slow device too long.
+ * The pictures `profile` gets to see: built-in ones and the own ones for this
+ * child, without the hidden ones. Photos are not read yet: hundreds of them would take a slow device too long.
  */
 export async function loadLibrary(profile: Profile, content: Content): Promise<Library> {
   const [settings, own] = await Promise.all([getSettings(), listOwnPictures()]);
   // A hidden own picture is never needed: every letter has a built-in one as its last resort.
-  const shown = own.filter((p) => !settings.hidden.includes(p.id));
-  const all: Picture[] = [...content.pictures, ...shown.map(({ image, ...rest }) => ({ ...rest, src: image }))];
+  const shown = own.filter((p) => isFor(p, profile.id) && !settings.hidden.includes(p.id));
+  const all: Picture[] = [
+    ...content.pictures, ...shown.map(({ id, letter, word, image }) => ({ id, letter, word, src: image })),
+  ];
 
   const entries = content.letters.map((letter): [Letter, Picture[]] => {
     // Built-in pictures come first in `all`, and every letter has one.

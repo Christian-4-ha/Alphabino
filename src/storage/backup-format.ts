@@ -2,6 +2,7 @@ import { getContent } from '../content';
 import type { Letter } from '../content';
 import type { LetterState, Progress, Stage } from '../learning/progress';
 import { caseModeOf } from '../learning/case-mode';
+import type { WithAudience } from './audience';
 import { Base64Error, fromBase64 } from './base64';
 import { isOwnPictureId } from './ids';
 import type { NewMedia, RecordingKey } from './media';
@@ -154,6 +155,12 @@ function metadataOf(file: Fields, media: MediaInfo[]): Omit<Backup, 'media'> {
   }), (p) => p.id);
   const children = profiles.map((p) => p.id);
 
+  /** Backups from before version 1.2 say nothing about it. */
+  function audienceFields({ profileIds, isForAll }: Fields): WithAudience {
+    if (profileIds !== undefined) return { profileIds: unique(listOf(profileIds, (child) => oneOf(child, children)), (child) => child) };
+    return isForAll === undefined ? {} : { isForAll: oneOf(isForAll, [true] as const) };
+  }
+
   return {
     createdAt: createdAtOf(file.createdAt),
     profiles,
@@ -163,9 +170,12 @@ function metadataOf(file: Fields, media: MediaInfo[]): Omit<Backup, 'media'> {
     }), (p) => JSON.stringify([p.profileId, p.modeId])),
     settings: settingsOf(file.settings),
     ownPictures: unique(listOf(file.ownPictures, (value): OwnPicture => {
-      const { id: pictureId, letter: ofLetter, word, image } = fieldsOf(value);
-      const own = id(pictureId);
-      return isOwnPictureId(own) ? { id: own, letter: letter(ofLetter), word: text(word, TEXT_LENGTH), image: photo(image) } : damaged();
+      const fields = fieldsOf(value);
+      const own = id(fields.id);
+      if (!isOwnPictureId(own)) damaged();
+      return {
+        id: own, letter: letter(fields.letter), word: text(fields.word, TEXT_LENGTH), image: photo(fields.image), ...audienceFields(fields),
+      };
     }), (p) => p.id),
     recordings: unique(listOf(file.recordings, (value) => {
       const { key, mediaId } = fieldsOf(value);

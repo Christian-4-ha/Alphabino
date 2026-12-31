@@ -1,3 +1,4 @@
+import { fieldsFor } from './audience';
 import { toBase64 } from './base64';
 import { APP, BackupError, readBackup, requireRestorable, VERSION } from './backup-format';
 import type { Backup } from './backup-format';
@@ -51,7 +52,9 @@ export async function exportBackup(
     return stored.has(mediaId);
   }
   const children = new Set(profiles.map((p) => p.id));
-  const pictures = ownPictures.filter((p) => isThere(p.image.mediaId));
+  const pictures = ownPictures
+    .filter((p) => isThere(p.image.mediaId))
+    .map((p) => (p.profileIds ? { ...p, isForAll: undefined, ...fieldsFor(p.profileIds, [...children]) } : p));
   const pictureIds = new Set(pictures.map((p) => p.id));
   /** The recorded word of an own picture that is left out would never be heard. */
   function isReachable(key: string): boolean {

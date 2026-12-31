@@ -175,6 +175,43 @@ describe('an export', () => {
   });
 });
 
+describe('for whom a picture is', () => {
+  const pictures = async () => (await parse(await exported())).ownPictures as Json[];
+
+  it('comes back as it was, together with the standards of the children', async () => {
+    await saveOwnPicture({ id: 'own:one', letter: 'A', word: 'Anna', image: { mediaId: 'car' } }, { audience: ['z'], asStandard: true });
+    await saveOwnPicture({ id: 'own:both', letter: 'A', word: 'Anton', image: { mediaId: 'car' } }, { audience: ['z', 'a'] });
+    await saveOwnPicture({ id: 'own:all', letter: 'A', word: 'Alma', image: { mediaId: 'car' } }, { audience: 'all' });
+    await saveOwnPicture({ id: 'own:nobody', letter: 'A', word: 'Arthur', image: { mediaId: 'car' } }, { audience: [] });
+    const before = await contentOfDatabase();
+    const file = await exported();
+    await clearDatabase();
+    await importBackup(file);
+    expect(await contentOfDatabase()).toEqual(before);
+    expect((await listOwnPictures()).slice(2)).toMatchObject([{ profileIds: ['z'] }, { profileIds: ['z', 'a'] }, { isForAll: true }, { profileIds: [] }]);
+    expect((await listProfiles())[0].standardOverrides).toEqual({ M: 'own:willi', A: 'own:one' });
+  });
+
+  it('is missing in backups of 1.0 and 1.1, whose pictures stay undecided and for all children', async () => {
+    const file = await exported();
+    expect((await parse(file)).ownPictures.map((p: Json) => Object.keys(p).sort())).toEqual(Array(2).fill(['id', 'image', 'letter', 'word']));
+    await importBackup(file);
+    for (const picture of await listOwnPictures()) expect(Object.keys(picture).sort()).toEqual(['id', 'image', 'letter', 'word']);
+  });
+
+  it('is exported without children that no longer exist, and never becomes "all" by that', async () => {
+    const db = await openDatabase();
+    const [auto] = (await listOwnPictures()).slice(1);
+    const key = (await db.getAllKeys('ownPictures'))[1];
+    await db.put('ownPictures', { ...auto, profileIds: ['gone', 'a', 'a'] }, key);
+    expect((await pictures())[1].profileIds).toEqual(['a']);
+    await db.put('ownPictures', { ...auto, profileIds: ['gone'], isForAll: true }, key);
+    expect((await pictures())[1]).toMatchObject({ profileIds: [] });
+    await importBackup(await exported());
+    expect((await listOwnPictures())[1]).toEqual({ ...auto, profileIds: [] });
+  });
+});
+
 describe('import', () => {
   it('brings back everything on a new device, bit by bit', async () => {
     const before = await contentOfDatabase();
@@ -390,6 +427,11 @@ describe('refused, with the old data untouched:', () => {
     ['a harmful key among the standards', (j) => { j.settings.standards = polluted; }],
     ['hidden pictures that are no texts', (j) => { j.settings.hidden = [1]; }],
     ['an own picture with the id of a built-in one', (j) => { j.ownPictures[0].id = 'de:affe'; }],
+    ['an own picture for an unknown child', (j) => { j.ownPictures[0].profileIds = ['nobody']; }],
+    ['an own picture for one child twice', (j) => { j.ownPictures[0].profileIds = ['a', 'a']; }],
+    ['an own picture for something that is no list', (j) => { j.ownPictures[0].profileIds = 'a'; }],
+    ['an own picture for null', (j) => { j.ownPictures[0].profileIds = null; }],
+    ['an own picture that is only half for all', (j) => { j.ownPictures[0].isForAll = 1; }],
     ['an own picture twice', (j) => { j.ownPictures.push(j.ownPictures[0]); }],
     ['a very long word', (j) => { j.ownPictures[0].word = long; }],
     ['an own picture for no letter', (j) => { j.ownPictures[0].letter = '__proto__'; }],
