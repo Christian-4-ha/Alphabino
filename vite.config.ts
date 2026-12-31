@@ -89,6 +89,8 @@ export default defineConfig({
   ],
   test: {
     include: ['src/**/*.test.ts'],
+    // Checking hundreds of letters takes a few seconds on a busy machine.
+    testTimeout: 30_000,
     // Not UTC, where local time and UTC could be mixed up unnoticed.
     env: { TZ: 'Europe/Berlin' },
   },
