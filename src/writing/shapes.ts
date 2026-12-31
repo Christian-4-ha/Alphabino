@@ -82,6 +82,8 @@ const SHAPES: Record<string, string[]> = {
 
 /** What children learn or see elsewhere and what therefore is right as well. Only for the check, never shown. */
 const ALTERNATIVES: Record<string, string[][]> = {
+  // The bar at half height.
+  A: [['M35.6 -70L10 -1', 'M35.6 -70L61.5 -1', 'M23.5 -36L48 -36']],
   // Without the bars, as most schools have it.
   I: [['M25 -70L25 -1']],
   // With a bar on top.
