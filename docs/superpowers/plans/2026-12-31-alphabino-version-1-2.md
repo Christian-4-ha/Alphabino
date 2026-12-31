@@ -16,3 +16,6 @@ Abschnitte 2 und 4 (Daten und Regeln) ohne Oberfläche: `learning/*`, `storage/p
 
 ### Task 3: Auswahl beim Start und Statistik
 Abschnitte 3 und 4 (Oberfläche): Startseite des Modus, „Gemischt“, Balkendiagramm je Kind.
+
+### Task 4: Eingefrorene Speicherstände
+Abschnitt 0. Beispieldaten, erzeugt mit dem echten Code der Versionen 1.0 (866a238) und 1.1 (95a9d29), und Tests, die sie in der aktuellen Version laden. Vor der Veröffentlichung kommt der Stand 1.2 dazu.

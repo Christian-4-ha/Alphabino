@@ -3,6 +3,13 @@
 Ergänzt `2026-12-27-alphabino-design.md`. **[Du]** = vom Auftraggeber gewünscht, **[Vorschlag]** = Festlegung beim Entwurf, vorgestellt und angenommen; **[Bau]** = beim Bauen festgelegt.
 Es wird in zwei Schritten ausgeliefert: 1.2 (Abschnitte 1–4), danach 2.0 (Abschnitt 5). Vorhandene Daten und alte Sicherungen bleiben immer nutzbar.
 
+## 0. Der Speicherstand bleibt immer ladbar [Du]
+Niemand soll Töne oder Bilder noch einmal hochladen müssen.
+- Ein Update übernimmt Kinder, Fotos, Aufnahmen, Einstellungen und Lernstände, ohne dass jemand etwas tun muss.
+- Eine Sicherungsdatei aus jeder früheren Version lässt sich in jeder späteren wiederherstellen.
+- Dafür liegt je veröffentlichter Version (1.0, 1.1, 1.2, ...) eine eingefrorene Beispiel-Sicherung und ein Beispiel-Speicherstand bei den Tests. Diese Dateien werden nie angepasst; jede neue Version muss sie vollständig laden, Bilder und Töne Byte für Byte gleich.
+- Scheitert eine Umstellung, bleibt der alte Stand unverändert.
+
 ## 1. Eigene Bilder je Kind [Du]
 Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild zu ausgewählten Kindern oder zu allen.
 - Beim Anlegen fragt das Formular „Für wen?“: jedes Kind einzeln oder „Alle Kinder“. Bei nur einem Kind ist es vorgewählt, bei mehreren muss man wählen. Später änderbar auf der Seite des Bildes.
