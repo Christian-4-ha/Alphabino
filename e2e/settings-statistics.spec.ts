@@ -95,6 +95,39 @@ test('a tap on a letter shows its exact numbers, another tap takes them away', a
   await expect(detail).toHaveText('');
 });
 
+test('the bars show how much was right, and which one is longer than it looks', async ({ page }) => {
+  await openChild(page, { 'letters:upper': progress({ G: [9, 1], M: [300, 100], W: [6, 4] }), 'letters:lower': progress({ G: [9, 1] }) }, { caseMode: 'upper' });
+  const widthOf = async (letter: string, kind: 'right' | 'wrong') => (await bar(page, letter).locator(`.answers__${kind}`).boundingBox())!.width;
+  for (const letter of ['G', 'M']) expect(await widthOf(letter, 'right')).toBeGreaterThan(2 * await widthOf(letter, 'wrong'));
+  expect(await widthOf('G', 'right')).toBeGreaterThan(await widthOf('W', 'right'));
+
+  // Told apart without any colour: one is solid, the other one striped. The legend explains just these.
+  const legend = card(page).getByRole('list', { name: 'Zeichen' });
+  for (const place of [bar(page, 'G'), legend.getByRole('listitem').filter({ hasText: /^(richtig|falsch)$/ })]) {
+    const images = await place.locator('.answers__right, .answers__wrong').evaluateAll((parts) => parts.map((part) => getComputedStyle(part).backgroundImage));
+    expect(images).toEqual(['none', expect.stringContaining('repeating-linear-gradient')]);
+    expect(new Set(images[1].match(/rgba?\([^)]*\)/g)).size).toBeGreaterThan(1);
+  }
+
+  const cutEntry = legend.getByRole('listitem').filter({ hasText: 'Balken gekürzt' });
+  const isCut = card(page).locator('.is-cut');
+  const notch = (part: Element) => {
+    const { content, width, height, backgroundColor } = getComputedStyle(part, '::after');
+    return content !== 'none' && parseFloat(width) >= 3 && parseFloat(height) >= 10 && !/^(transparent|rgba\(.*, 0\))$/.test(backgroundColor);
+  };
+  // In the bar of M and in the legend, nowhere else.
+  await expect(isCut).toHaveCount(2);
+  await expect(bar(page, 'M').locator('.is-cut')).toHaveCount(1);
+  await expect(cutEntry.locator('.is-cut')).toHaveCount(1);
+  for (const place of await isCut.all()) expect(await place.evaluate(notch)).toBe(true);
+  expect(await bar(page, 'G').locator('.answers').evaluate(notch)).toBe(false);
+
+  await way(page, 'Klein').check();
+  await expect(bar(page, 'g')).toBeVisible();
+  await expect(cutEntry).toHaveCount(0);
+  await expect(isCut).toHaveCount(0);
+});
+
 test('starts with the last choice, and otherwise with what was played', async ({ page }) => {
   await openChild(page, { 'letters:lower': progress({ G: [1, 0] }), 'letters:both': progress({ M: [2, 0] }) }, { caseMode: 'both', isMixed: true });
   await expect(way(page, 'Klein')).toBeChecked();

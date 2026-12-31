@@ -146,6 +146,22 @@ describe('answers given while the one before is still being saved', () => {
     expect(both).toMatchObject({ taskCount: 5, recent: ['L', 'O', 'S'] });
     expect(both!.statistics!.days).toEqual({ '2026-12-31': { M: [1, 0], A: [1, 0], L: [1, 0], O: [1, 0], S: [1, 0] } });
   });
+
+  it('are not taken for saved if they came after the saving began, but before it read what is stored', async () => {
+    const add = answerSaver('mia', letterMode, course);
+    const late: Promise<void>[] = [];
+    const { get } = IDBObjectStore.prototype;
+    vi.spyOn(IDBObjectStore.prototype, 'get').mockImplementation(function (this: IDBObjectStore, ...args) {
+      if (late.length === 0) late.push(add(answer('both', 'A', false)));
+      return get.apply(this, args);
+    });
+    await add(answer('both', 'M'));
+    expect(late).toHaveLength(1);
+    await late[0];
+    const { both } = await loadWays('mia', letterMode);
+    expect(both).toMatchObject({ taskCount: 2, recent: ['M', 'A'] });
+    expect(both!.statistics!.days).toEqual({ '2026-12-31': { M: [1, 0], A: [0, 1] } });
+  });
 });
 
 describe('resetting', () => {
