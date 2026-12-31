@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bytes, clearDatabase, deleteMedia, putMedia } from './db.testkit';
+import { bytes, clearDatabase, deleteMedia, putMedia, putProgress } from './db.testkit';
 import type { Progress } from '../learning/progress';
 import { getContent } from '../content';
 import { openDatabase } from './db';
@@ -11,7 +11,6 @@ import { deleteOwnPicture, listOwnPictures, saveOwnPicture } from './pictures';
 import type { OwnPicture } from './pictures';
 import { changeProfile, deleteProfile, listProfiles, saveProfile } from './profiles';
 import type { Profile } from './profiles';
-import { deleteProgress, loadProgress, saveProgress } from './progress';
 import { getSettings, saveSettings } from './settings';
 
 const profile = (id: string, change: Partial<Profile> = {}): Profile => ({
@@ -39,14 +38,12 @@ describe('profiles', () => {
   it('deletes a profile with its progress and keeps the others', async () => {
     for (const id of ['a', 'ab']) {
       await saveProfile(profile(id));
-      await saveProgress(id, 'letters', progress(1));
-      await saveProgress(id, 'words', progress(2));
+      await putProgress(id, 'letters', progress(1));
+      await putProgress(id, 'words:free:upper', progress(2));
     }
     await deleteProfile('a');
     expect(await listProfiles()).toEqual([profile('ab')]);
-    expect(await loadProgress('a', 'letters')).toBeUndefined();
-    expect(await loadProgress('a', 'words')).toBeUndefined();
-    expect(await loadProgress('ab', 'letters')).toEqual(progress(1));
+    expect(await (await openDatabase()).getAllKeys('progress')).toEqual([['ab', 'letters'], ['ab', 'words:free:upper']]);
   });
 
   it('deletes the photo when it is replaced or its profile goes', async () => {
@@ -120,38 +117,6 @@ describe('a profile of version 1.0 with the mixed way of writing', () => {
     await saveProfile(old('a'));
     expect(await changeProfile('a', (p) => ({ ...p, name: `Mia ${p.caseMode}` }))).toEqual(profile('a', { name: 'Mia both' }));
     expect(await (await openDatabase()).getAll('profiles')).toEqual([profile('a', { name: 'Mia both' })]);
-  });
-});
-
-describe('progress', () => {
-  beforeEach(async () => { for (const id of ['a', 'b']) await saveProfile(profile(id)); });
-
-  it('of a child that was deleted meanwhile does not come back', async () => {
-    await saveProgress('a', 'letters', progress(1));
-    // Both are on their way at the same time, in this order.
-    await Promise.all([deleteProfile('a'), saveProgress('a', 'letters', progress(2))]);
-    await saveProgress('a', 'words', progress(3));
-    expect(await (await openDatabase()).count('progress')).toBe(0);
-    await saveProgress('b', 'letters', progress(4));
-    expect(await loadProgress('b', 'letters')).toEqual(progress(4));
-  });
-
-  it('is deleted for one mode of one child', async () => {
-    for (const [id, mode] of [['a', 'letters'], ['a', 'words'], ['b', 'letters']]) await saveProgress(id, mode, progress(1));
-    await deleteProgress('a', 'letters');
-    expect(await loadProgress('a', 'letters')).toBeUndefined();
-    expect(await loadProgress('a', 'words')).toEqual(progress(1));
-    expect(await loadProgress('b', 'letters')).toEqual(progress(1));
-  });
-
-  it('is kept apart by profile and mode', async () => {
-    await saveProgress('a', 'letters', progress(1));
-    await saveProgress('a', 'words', progress(2));
-    await saveProgress('b', 'letters', progress(3));
-    expect(await loadProgress('a', 'letters')).toEqual(progress(1));
-    expect(await loadProgress('a', 'words')).toEqual(progress(2));
-    expect(await loadProgress('b', 'letters')).toEqual(progress(3));
-    expect(await loadProgress('b', 'words')).toBeUndefined();
   });
 });
 

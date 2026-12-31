@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Letter } from '../content';
 import { getContent } from '../content';
-import { emptyProgress, introOrder, recordAnswer, type Progress, type Stage } from './progress';
+import { emptyProgress, introOrder, readyToPlay, recordAnswer, type Progress, type Stage } from './progress';
 
 const { letters, introOrder: order } = getContent('de');
-const firstSix: Letter[] = ['M', 'A', 'L', 'O', 'S', 'I'];
+const firstTen = order.slice(0, 10);
+const allTen = (stage: Stage) => Object.fromEntries(firstTen.map((l) => [l, stage]));
 
 function withStages(p: Progress, stages: Partial<Record<Letter, Stage>>): Progress {
   const states = { ...p.states };
@@ -18,10 +19,10 @@ const answer = (p: Progress, letter: Letter, firstTry = true, active = letters) 
   recordAnswer(p, letter, firstTry, order, active);
 
 describe('emptyProgress', () => {
-  it('introduces the first six letters', () => {
+  it('introduces the first ten letters', () => {
     expect(emptyProgress(order, letters)).toEqual({
       states: {},
-      introduced: firstSix,
+      introduced: firstTen,
       taskCount: 0,
       missesInRow: 0,
       recent: [],
@@ -30,15 +31,28 @@ describe('emptyProgress', () => {
 
   it('skips inactive letters', () => {
     const active = letters.filter((l) => l !== 'A');
-    expect(emptyProgress(order, active).introduced).toEqual(['M', 'L', 'O', 'S', 'I', 'E']);
+    expect(emptyProgress(order, active).introduced).toEqual(['M', 'L', 'O', 'S', 'I', 'E', 'T', 'N', 'R', 'U']);
   });
 
-  it('introduces what there is when fewer than six are active', () => {
+  it('introduces what there is when fewer than ten are active', () => {
     expect(emptyProgress(order, ['A', 'M']).introduced).toEqual(['M', 'A']);
   });
 
   it('rejects an empty active list', () => {
     expect(() => emptyProgress(order, [])).toThrow(/active/);
+  });
+});
+
+describe('readyToPlay', () => {
+  it('tops up a child that has met fewer than ten letters before, and keeps all else', () => {
+    const six = { ...withStages(emptyProgress(order, letters), { M: 5, I: 1 }), introduced: order.slice(0, 6), taskCount: 40 };
+    expect(readyToPlay(six, order, letters)).toEqual({ ...six, introduced: firstTen });
+  });
+
+  it('adds none beyond ten, and starts a child without progress', () => {
+    const eleven = { ...emptyProgress(order, letters), introduced: order.slice(0, 11) };
+    expect(readyToPlay(eleven, order, letters)).toEqual(eleven);
+    expect(readyToPlay(undefined, order, ['A'])).toEqual(emptyProgress(order, ['A']));
   });
 });
 
@@ -99,49 +113,48 @@ describe('recordAnswer', () => {
     expect(p).toEqual(copy);
   });
 
-  it('introduces exactly one letter once four of six reach stage 3', () => {
-    const p = answer(withStages(start, { M: 3, A: 3, L: 3, O: 2 }), 'O');
-    expect(p.introduced).toEqual([...firstSix, 'E']);
+  it('introduces exactly one letter once seven of ten reach stage 3', () => {
+    const p = answer(withStages(start, { M: 3, A: 3, L: 3, O: 3, S: 3, I: 3, E: 2 }), 'E');
+    expect(p.introduced).toEqual([...firstTen, 'U']);
   });
 
-  it('introduces nothing with only three of six at stage 3', () => {
-    const p = answer(withStages(start, { M: 3, A: 3, L: 3 }), 'O');
-    expect(p.introduced).toEqual(firstSix);
+  it('introduces nothing with only six of ten at stage 3', () => {
+    const p = answer(withStages(start, { M: 3, A: 3, L: 3, O: 3, S: 3, I: 2 }), 'I');
+    expect(p.introduced).toEqual(firstTen);
   });
 
   it('introduces only one letter even if all letters are secure', () => {
-    const p = answer(withStages(start, { M: 5, A: 5, L: 5, O: 5, S: 5, I: 5 }), 'M');
-    expect(p.introduced).toEqual([...firstSix, 'E']);
+    const p = answer(withStages(start, allTen(5)), 'M');
+    expect(p.introduced).toEqual([...firstTen, 'U']);
   });
 
-  it('afterwards looks at the six most recently introduced letters', () => {
-    const seven: Progress = { ...start, introduced: [...firstSix, 'E'] };
-    // M is no longer among the last six (A L O S I E).
-    const old = answer(withStages(seven, { M: 3, A: 3, L: 3, O: 3 }), 'S');
-    expect(old.introduced).toEqual(seven.introduced);
-    const recent = answer(withStages(seven, { A: 3, L: 3, O: 3, E: 3 }), 'S');
-    expect(recent.introduced).toEqual([...seven.introduced, 'T']);
+  it('afterwards looks at the ten most recently introduced letters', () => {
+    const eleven: Progress = { ...start, introduced: [...firstTen, 'U'] };
+    // M is no longer among the last ten.
+    const old = answer(withStages(eleven, { M: 3, A: 3, L: 3, O: 3, S: 3, I: 3, E: 3 }), 'N');
+    expect(old.introduced).toEqual(eleven.introduced);
+    const recent = answer(withStages(eleven, { A: 3, L: 3, O: 3, S: 3, I: 3, E: 3, U: 3 }), 'N');
+    expect(recent.introduced).toEqual([...eleven.introduced, 'D']);
   });
 
   it('never introduces inactive letters', () => {
-    const active = letters.filter((l) => l !== 'E');
-    const p = answer(withStages(start, { M: 3, A: 3, L: 3, O: 3 }), 'S', true, active);
-    expect(p.introduced).toEqual([...firstSix, 'T']);
+    const active = letters.filter((l) => l !== 'U');
+    const p = answer(withStages(start, allTen(3)), 'S', true, active);
+    expect(p.introduced).toEqual([...firstTen, 'D']);
   });
 
   it('ignores inactive letters for the threshold', () => {
-    const seven: Progress = { ...start, introduced: [...firstSix, 'E'] };
-    const active = letters.filter((l) => l !== 'E');
-    // The last six active introduced letters are M A L O S I, four of them ready.
-    // Among the last six of all introduced ones (A L O S I E) only three are.
-    const p = answer(withStages(seven, { M: 3, A: 3, L: 3, O: 3 }), 'S', true, active);
-    expect(p.introduced).toEqual([...seven.introduced, 'T']);
+    const eleven: Progress = { ...start, introduced: [...firstTen, 'U'] };
+    const active = letters.filter((l) => l !== 'U');
+    // Seven of the ten active ones are ready, M among them; of the last ten of all only six.
+    const p = answer(withStages(eleven, { M: 3, A: 3, L: 3, O: 3, S: 3, I: 3, E: 3 }), 'N', true, active);
+    expect(p.introduced).toEqual([...eleven.introduced, 'D']);
   });
 
-  it('tops up to six active letters when introduced ones are deactivated', () => {
+  it('tops up to ten active letters when introduced ones are deactivated', () => {
     const active = letters.filter((l) => l !== 'M' && l !== 'A');
     const p = answer(start, 'L', true, active);
-    expect(p.introduced).toEqual([...firstSix, 'E', 'T']);
+    expect(p.introduced).toEqual([...firstTen, 'U', 'D']);
   });
 
   it('tops up only as far as active letters allow', () => {

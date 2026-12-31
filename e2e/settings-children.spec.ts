@@ -128,7 +128,7 @@ test.describe('children', () => {
     await row(page, 'Willi').tap();
     await button(page, 'Kind löschen').tap();
     await expect(dialog(page)).toHaveAccessibleName('Willi löschen?');
-    await expect(dialog(page)).toHaveAccessibleDescription(/Lernstand/);
+    await expect(dialog(page)).toHaveAccessibleDescription(/Lernstand und Statistik/);
     await expect(button(page, 'Abbrechen')).toBeFocused();
     await button(page, 'Abbrechen').tap();
     await expect(dialog(page)).toHaveCount(0);
@@ -345,6 +345,27 @@ test.describe('progress', () => {
     await expect(tile('Sicher', 1)).not.toContainText('ausgeschaltet');
     await button(page, 'Alle').tap();
     await expect(page.getByRole('region', { name: 'Lernstand' }).getByText(/ausgeschaltet/)).toHaveCount(0);
+  });
+
+  test('belongs to one way of writing, and starts with what was there before', async ({ page }) => {
+    await start(page, [child('Willi')], progress);
+    await store(page, [{ store: 'progress', key: ['Willi', 'letters:upper'], value: { ...progress, states: { M: { stage: 5, lastSeen: 21 } } } }]);
+    await row(page, 'Willi').tap();
+    const card = page.getByRole('region', { name: 'Lernstand' });
+    await expect(card).toContainText('Schreibweise „Beides“');
+    await expect(group(page, 'Sicher').getByRole('listitem')).toHaveText([/^A/, /^M/]);
+    await page.getByRole('radio', { name: 'Groß' }).tap();
+    await expect(card).toContainText('Schreibweise „Groß“');
+    await expect(group(page, 'Sicher').getByRole('listitem')).toHaveText([/^M/]);
+    await page.getByRole('radio', { name: 'Klein' }).tap();
+    await expect(group(page, 'Sicher').getByRole('listitem')).toHaveText([/^A/, /^M/]);
+    await button(page, 'Lernstand zurücksetzen').tap();
+    await expect(dialog(page)).toHaveAccessibleDescription(/Groß, Klein und Beides.*Statistik/);
+    await button(page, 'Zurücksetzen').tap();
+    await expect(dialog(page)).toHaveCount(0);
+    expect(await read(page, 'progress')).toEqual([]);
+    await page.getByRole('radio', { name: 'Groß' }).tap();
+    await expect(group(page, 'Noch nicht eingeführt').getByRole('listitem')).toHaveCount(26);
   });
 
   test('is reset after a confirmation', async ({ page }) => {

@@ -1,12 +1,12 @@
 import { getContent } from '../../content';
-import type { Letter } from '../../content';
-import type { Progress } from '../../learning/progress';
+import { withChoice } from '../../learning/case-mode';
+import type { Ways } from '../../learning/ways';
 import { MODE_ID } from '../../modes/letters/id';
 import { loadLetterSettings } from '../../storage/pictures';
 import type { LetterSettings } from '../../storage/pictures';
 import { changeProfile, deleteProfile, listProfiles } from '../../storage/profiles';
 import type { Profile } from '../../storage/profiles';
-import { deleteProgress, loadProgress } from '../../storage/progress';
+import { deleteProgress, loadWays } from '../../storage/progress';
 import { avatarImage } from '../avatar';
 import { askToConfirm } from '../dialog';
 import { button, el } from '../dom';
@@ -28,35 +28,35 @@ export const childScreen = (id: string): Screen => settingsPage('children', (pag
   const { content, nav } = page;
   content.append(backButton('Alle Kinder', () => nav.go(childrenScreen)));
   answerInTime(Promise.all([
-    listProfiles(), loadProgress(id, MODE_ID), loadLetterSettings(getContent('de')),
-  ])).then(([children, progress, letters]) => {
+    listProfiles(), loadWays(id, { modeId: MODE_ID }), loadLetterSettings(getContent('de')),
+  ])).then(([children, ways, letters]) => {
     const child = children.find((c) => c.id === id);
-    if (child) showChild(page, child, progress, letters);
+    if (child) showChild(page, child, ways, letters);
     else nav.go(childrenScreen);
   }, () => content.append(troubleMessage()));
 });
 
-function showChild(page: Page, child: Profile, progress: Progress | undefined, letters: LetterSettings[]): void {
+function showChild(page: Page, child: Profile, ways: Ways, letters: LetterSettings[]): void {
   const { content, root, nav } = page;
   async function remove(): Promise<void> {
     const hasPictures = letters.some(({ pictures }) => pictures.some((p) => p.audience !== 'all' && p.audience.includes(child.id)));
     const kept = hasPictures ? ` Die eigenen Bilder für ${child.name} bleiben unter „Buchstaben“ erhalten.` : '';
     const isDeleted = await askToConfirm(root, {
       title: `${child.name} löschen?`,
-      text: `Auch der Lernstand von ${child.name} geht verloren. Das lässt sich nicht rückgängig machen.${kept}`,
+      text: `Auch Lernstand und Statistik von ${child.name} gehen verloren. Das lässt sich nicht rückgängig machen.${kept}`,
       confirm: 'Löschen',
       act: () => deleteProfile(child.id),
     });
     if (isDeleted) nav.go(childrenScreen);
   }
 
-  const progressPart = progressCard(root, child, progress);
+  const progressPart = progressCard(root, child, ways);
   content.append(
     el('header', { className: 'page-head' },
       avatarImage(child.avatar),
       el('h2', {}, child.name),
       button({ className: 'button', onTap: () => nav.go(childFormScreen(child)) }, icon('pencil'), 'Name und Bild ändern')),
-    ...letterSettings(child, progressPart.showActive),
+    ...letterSettings(child, progressPart.showStored),
     childPictures(page, child, letters, () => readProfile(child.id)),
     progressPart.card,
     button({ className: 'button button--danger', onTap: () => void remove() }, icon('trash'), 'Kind löschen'),
@@ -69,8 +69,8 @@ async function readProfile(id: string): Promise<Profile> {
   return profile;
 }
 
-/** The way of writing and the active letters. Every change is saved at once; `onActive` hears of the letters stored then. */
-function letterSettings(child: Profile, onActive: (active: Letter[]) => void): HTMLElement[] {
+/** The way of writing and the active letters. Every change is saved at once; `onStored` hears of what is stored then. */
+function letterSettings(child: Profile, onStored: (stored: Profile) => void): HTMLElement[] {
   const { letters } = getContent('de');
   const state = keepStored(child, () => readProfile(child.id), show);
   const save = (problem: HTMLElement, change: (newest: Profile) => Profile) => state.save(problem, () => changeProfile(child.id, change));
@@ -78,7 +78,7 @@ function letterSettings(child: Profile, onActive: (active: Letter[]) => void): H
   const caseNote = note();
   const radios = caseModes.map(({ mode, name }) => el('input', {
     type: 'radio', name: 'case-mode', value: mode, ariaLabel: name,
-    onchange: () => void save(caseNote, (newest) => ({ ...newest, caseMode: mode })),
+    onchange: () => void save(caseNote, (newest) => withChoice(newest, mode)),
   }));
 
   const lettersNote = note();
@@ -110,7 +110,7 @@ function letterSettings(child: Profile, onActive: (active: Letter[]) => void): H
     count.textContent = `${stored.active.length} von ${letters.length}`;
     lastLetterNote.textContent = isRefused && stored.active.length === 1
       ? 'Mindestens ein Buchstabe bleibt aktiv, sonst gibt es nichts zu üben.' : '';
-    onActive(stored.active);
+    onStored(stored);
   }
 
   show(child);
@@ -128,23 +128,24 @@ function letterSettings(child: Profile, onActive: (active: Letter[]) => void): H
 }
 
 function progressCard(
-  root: HTMLElement, child: Profile, progress: Progress | undefined,
-): { card: HTMLElement; showActive(active: Letter[]): void } {
+  root: HTMLElement, child: Profile, ways: Ways,
+): { card: HTMLElement; showStored(stored: Profile): void } {
   const { letters } = getContent('de');
-  let current = progress;
-  let { active } = child;
+  let current = ways;
+  let { active, caseMode } = child;
   const body = el('div', { className: 'progress' });
   const section = card('progress-title', 'Lernstand', [], body);
 
   async function reset(): Promise<void> {
     const isReset = await askToConfirm(root, {
       title: `Lernstand von ${child.name} zurücksetzen?`,
-      text: 'Das Lernen beginnt wieder mit den ersten Buchstaben. Das lässt sich nicht rückgängig machen.',
+      text: 'Das Lernen beginnt wieder mit den ersten Buchstaben, bei Groß, Klein und Beides. '
+        + 'Auch die Statistik wird gelöscht. Das lässt sich nicht rückgängig machen.',
       confirm: 'Zurücksetzen',
       act: () => deleteProgress(child.id, MODE_ID),
     });
     if (!isReset) return;
-    current = undefined;
+    current = {};
     show();
     // The button that had the focus is gone.
     const heading = section.querySelector('h3')!;
@@ -153,14 +154,14 @@ function progressCard(
   }
 
   function show(): void {
-    body.replaceChildren(...progressOverview(letters, current, active));
-    if (current) body.append(button({ className: 'button button--danger', onTap: () => void reset() }, icon('reset'), 'Lernstand zurücksetzen'));
+    body.replaceChildren(...progressOverview(letters, current[caseMode], active, caseMode));
+    if (Object.keys(current).length > 0) body.append(button({ className: 'button button--danger', onTap: () => void reset() }, icon('reset'), 'Lernstand zurücksetzen'));
   }
 
   return {
     card: section,
-    showActive(newest) {
-      active = newest;
+    showStored(stored) {
+      ({ active, caseMode } = stored);
       show();
     },
   };

@@ -1,8 +1,10 @@
 import type { Letter } from '../../content';
+import type { CaseMode } from '../../learning/case-mode';
 import type { Progress, Stage } from '../../learning/progress';
 import { el } from '../dom';
 import { icon } from '../icons';
 import type { IconName } from '../icons';
+import { caseModes } from './case-modes';
 import { groupLetters } from './letter-lists';
 import type { LetterGroups, LetterStage } from './letter-lists';
 
@@ -26,8 +28,11 @@ function tile(key: keyof LetterGroups, { letter, stage }: LetterStage, isOff: bo
   return item;
 }
 
-/** Where a child stands with each of `letters`, as three groups. Marks those that are not `active`. */
-export function progressOverview(letters: Letter[], progress: Progress | undefined, active: Letter[]): HTMLElement[] {
+/**
+ * Where a child stands with each of `letters` in one way of writing, of which
+ * this is the `progress`, as three groups. Marks those that are not `active`.
+ */
+export function progressOverview(letters: Letter[], progress: Progress | undefined, active: Letter[], caseMode: CaseMode): HTMLElement[] {
   const grouped = groupLetters(letters, progress);
   const rows = groups.map(({ key, name, icon: iconName, empty }) => {
     const members = grouped[key];
@@ -42,5 +47,9 @@ export function progressOverview(letters: Letter[], progress: Progress | undefin
   const legend = letters.every((letter) => active.includes(letter)) ? [] : [
     el('p', { className: 'card__hint stage-legend' }, icon('off'), 'Gerade ausgeschaltet, kommt nicht dran'),
   ];
-  return [el('p', { className: 'card__hint' }, hint), ...rows, ...legend];
+  const name = caseModes.find(({ mode }) => mode === caseMode)!.name;
+  return [
+    el('p', { className: 'card__hint' }, `Stand für die Schreibweise „${name}“. Groß, Klein und Beides werden getrennt geübt.`),
+    el('p', { className: 'card__hint' }, hint), ...rows, ...legend,
+  ];
 }

@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { Letter } from '../content';
 import { getContent } from '../content';
-import { pickLetter } from './picker';
+import type { CaseMode } from './case-mode';
+import { pickTask } from './picker';
 import { emptyProgress, recordAnswer, type Progress, type Stage } from './progress';
 import { seeded } from './seeded.testkit';
+import { learnt, readyWays } from './ways';
+import type { Ways } from './ways';
 
 const { letters, introOrder: order } = getContent('de');
+
+/** The statistics in which these letters are known. */
+const known = (...all: Letter[]): Pick<Progress, 'statistics'> => ({
+  statistics: { days: {}, streaks: Object.fromEntries(all.map((l) => [l, { right: 5, days: ['2026-12-30', '2026-12-31'] }])) },
+});
 
 type Spec = Partial<Record<Letter, [stage: Stage, lastSeen?: number]>>;
 
@@ -17,6 +25,9 @@ function progress(spec: Spec, rest: Partial<Progress> = {}): Progress {
   return { states, introduced: Object.keys(spec) as Letter[], taskCount: 0, missesInRow: 0, recent: [], ...rest };
 }
 
+/** The letter picked for a child that knows only one way of writing. */
+const pickLetter = (p: Progress, active: Letter[], random: () => number): Letter => pickTask({ both: p }, ['both'], active, random).letter;
+
 /** All letters the picker can return across the whole range of `random`. */
 function possible(p: Progress, active = letters): Letter[] {
   const seen = new Set<Letter>();
@@ -25,8 +36,7 @@ function possible(p: Progress, active = letters): Letter[] {
 }
 
 /** How much of the range of `random` leads to each letter. */
-function shares(p: Progress): Partial<Record<Letter, number>> {
-  const total = 1000;
+function shares(p: Progress, total = 1000): Partial<Record<Letter, number>> {
   const result: Partial<Record<Letter, number>> = {};
   for (let i = 0; i < total; i++) {
     const letter = pickLetter(p, letters, () => (i + 0.5) / total);
@@ -57,15 +67,19 @@ describe('pickLetter', () => {
     });
   });
 
-  describe('rule 1: no immediate repeat', () => {
-    it('excludes the last letter', () => {
-      const p = progress({ M: [0], A: [0], L: [0] }, { recent: ['M', 'A'] });
-      expect(possible(p)).toEqual(['L', 'M']);
+  describe('rule 1: three other letters in between', () => {
+    it('excludes the last three letters', () => {
+      const p = progress({ M: [0], A: [0], L: [0], O: [0], S: [0] }, { recent: ['M', 'A', 'L'] });
+      expect(possible(p)).toEqual(['O', 'S']);
     });
 
-    it('repeats it when it is the only letter', () => {
-      const p = progress({ M: [0] }, { recent: ['M'] });
-      expect(possible(p)).toEqual(['M']);
+    it.each<[string, Letter[], Letter[], Letter[]]>([
+      ['four', ['M', 'A', 'L', 'O'], ['M', 'A', 'L'], ['O']],
+      ['three', ['M', 'A', 'L'], ['L', 'M', 'A'], ['L']],
+      ['two', ['M', 'A'], ['M', 'A', 'M'], ['A']],
+      ['one', ['M'], ['M', 'M', 'M'], ['M']],
+    ])('leaves as many as possible between when only %s are active', (_name, active, recent, expected) => {
+      expect(possible(progress({ M: [0], A: [0], L: [0], O: [0] }, { recent }), active)).toEqual(expected);
     });
   });
 
@@ -89,6 +103,21 @@ describe('pickLetter', () => {
       const p = progress({ M: [1], A: [5], L: [2] }, { missesInRow: 2, recent: ['A'] });
       expect(possible(p)).toEqual(['L']);
     });
+
+    it('leaves three letters in between all the same', () => {
+      const p = progress({ M: [1], A: [5], L: [2], O: [4], S: [0] }, { missesInRow: 2, recent: ['A', 'O', 'S'] });
+      expect(possible(p)).toEqual(['L']);
+    });
+
+    it('prefers a letter met before to a new one', () => {
+      const p = progress({ M: [0], A: [0, 5], L: [0, 3] }, { missesInRow: 2, taskCount: 5 });
+      expect(possible(p)).toEqual(['L']);
+    });
+
+    it('prefers a known letter, even though it is rare otherwise', () => {
+      const p = progress({ M: [5, 1], A: [5, 8], L: [2] }, { missesInRow: 2, taskCount: 9, ...known('A') });
+      expect(possible(p)).toEqual(['A']);
+    });
   });
 
   describe('rule 3: regular success', () => {
@@ -101,44 +130,102 @@ describe('pickLetter', () => {
 
     it('does not apply when one of the last three was secure', () => {
       const p = progress(base, { recent: ['M', 'O', 'S'] });
-      expect(possible(p)).toEqual(['A', 'I', 'L', 'M', 'O']);
+      expect(possible(p)).toEqual(['A', 'I', 'L']);
     });
 
     it('does not apply when no letter is secure', () => {
-      const p = progress({ M: [3], A: [0], L: [0], O: [0] }, { recent: ['A', 'L', 'O'] });
-      expect(possible(p)).toEqual(['A', 'L', 'M']);
+      const p = progress({ M: [3], A: [0], L: [0], O: [0], S: [1] }, { recent: ['A', 'L', 'O'] });
+      expect(possible(p)).toEqual(['M', 'S']);
     });
 
     it('ignores inactive secure letters', () => {
       // M is secure but inactive, so it does not count as a recent success.
-      const p = progress({ M: [5], A: [4], L: [0], O: [0] }, { recent: ['M', 'L', 'O'] });
-      expect(possible(p, ['A', 'L', 'O'])).toEqual(['A']);
+      const p = progress({ M: [5], A: [4], L: [0], O: [0], S: [0] }, { recent: ['M', 'L', 'O'] });
+      expect(possible(p, ['A', 'L', 'O', 'S'])).toEqual(['A']);
+    });
+
+    it('takes known letters only rarely while there are other secure ones', () => {
+      const p = progress({ M: [4], A: [5], L: [0] }, { recent: ['L'], ...known('A') });
+      expect(shares(p, 9)).toEqual({ M: 8, A: 1 });
     });
   });
 
   describe('rule 4: weighted', () => {
-    // A secure letter in `recent` keeps rule 3 quiet; Z is outside the pool, so
-    // rule 1 excludes nothing.
+    // S is secure and was asked just now, which keeps rule 3 quiet.
     it('weighs by 6 - stage', () => {
-      const p = progress({ M: [0], A: [3], L: [5] }, { recent: ['L', 'Z'] });
+      const p = progress({ M: [0], A: [3], L: [5], S: [5] }, { recent: ['S'] });
       expect(shares(p)).toEqual({ M: 600, A: 300, L: 100 });
     });
 
     it('adds one per 20 tasks unseen', () => {
       // M: 1 + 2 (40 tasks), A: 1 + 0 (19 tasks).
-      const p = progress({ M: [5, 60], A: [5, 81] }, { taskCount: 100, recent: ['M', 'Z'] });
+      const p = progress({ M: [5, 60], A: [5, 81], S: [5] }, { taskCount: 100, recent: ['S'] });
       expect(shares(p)).toEqual({ M: 750, A: 250 });
     });
 
     it('caps the addition at 5', () => {
       // M: 1 + 5, A: 6 + 0.
-      const p = progress({ M: [5, 0], A: [0, 1000] }, { taskCount: 1000, recent: ['M', 'Z'] });
+      const p = progress({ M: [5, 0], A: [0, 1000], S: [5] }, { taskCount: 1000, recent: ['S'] });
       expect(shares(p)).toEqual({ M: 500, A: 500 });
     });
 
     it('treats an introduced letter without state as stage 0', () => {
-      const p = progress({ A: [5] }, { introduced: ['M', 'A'], recent: ['A', 'Z'] });
+      const p = progress({ A: [5], S: [5] }, { introduced: ['M', 'A', 'S'], recent: ['S'] });
       expect(shares(p)).toEqual({ M: 857, A: 143 });
+    });
+
+    it('asks known letters only rarely, but refreshes them after a while', () => {
+      // M: 6, A: 1 / 4.
+      const p = progress({ M: [0, 100], A: [5, 100], S: [5] }, { taskCount: 100, recent: ['S'], ...known('A') });
+      expect(shares(p, 25)).toEqual({ M: 24, A: 1 });
+      // M: 6, A: 6 / 4.
+      const later = progress({ M: [0, 200], A: [5, 100], S: [5] }, { taskCount: 200, recent: ['S'], ...known('A') });
+      expect(shares(later, 5)).toEqual({ M: 4, A: 1 });
+    });
+  });
+
+  describe('several ways of writing', () => {
+    /** Every "letter way" the picker can return. */
+    function tasks(ways: Ways, offered: CaseMode[], active = letters): string[] {
+      const seen = new Set<string>();
+      for (let i = 0; i < 1000; i++) {
+        const { letter, way } = pickTask(ways, offered, active, () => i / 1000);
+        seen.add(`${letter} ${way}`);
+      }
+      return [...seen].sort();
+    }
+
+    it('takes only what is offered, each by its own progress', () => {
+      const ways = { upper: progress({ M: [0], A: [0] }), lower: progress({ L: [0] }), both: progress({ O: [0] }) };
+      expect(tasks(ways, ['upper'])).toEqual(['A upper', 'M upper']);
+      expect(tasks(ways, ['upper', 'lower'])).toEqual(['A upper', 'L lower', 'M upper']);
+    });
+
+    it('keeps three letters in between, whatever way of writing they were asked in', () => {
+      const spec: Spec = { M: [0], A: [0], L: [0], O: [0] };
+      const newest = progress(spec, { recent: ['M', 'A', 'L'], latest: { turn: 9, ways: ['upper', 'both', 'lower'] } });
+      const ways = { upper: progress(spec, { recent: ['O'], latest: { turn: 7, ways: ['upper'] } }), lower: newest };
+      expect(tasks(ways, ['upper'])).toEqual(['O upper']);
+      expect(tasks(ways, ['upper', 'lower'])).toEqual(['O lower', 'O upper']);
+    });
+
+    it('counts misses in a row across them, and takes the safest letter of all offered', () => {
+      const ways = {
+        upper: progress({ M: [1], A: [4] }),
+        lower: progress({ M: [5], A: [0] }),
+        both: progress({ A: [0] }, { missesInRow: 2, latest: { turn: 3, ways: ['both'] } }),
+      };
+      expect(tasks(ways, ['upper'])).toEqual(['A upper']);
+      expect(tasks(ways, ['upper', 'lower'])).toEqual(['M lower']);
+    });
+
+    it('sees a success in the way of writing in which the letter was asked', () => {
+      const upper = progress({ M: [5], A: [4], L: [0], O: [0] });
+      const lower = (way: CaseMode) => progress({ M: [0], L: [0], O: [0] }, { recent: ['M'], latest: { turn: 5, ways: [way] } });
+      // M was secure as a capital letter: no need for another success.
+      expect(tasks({ upper, lower: lower('upper') }, ['upper', 'lower'])).toEqual(['A upper', 'L lower', 'L upper', 'O lower', 'O upper']);
+      // As a small one it was not.
+      expect(tasks({ upper, lower: lower('lower') }, ['upper', 'lower'])).toEqual(['A upper']);
     });
   });
 
@@ -165,7 +252,7 @@ describe('simulation over 1000 tasks', () => {
 
     for (let task = 0; task < 1000; task++) {
       const letter = pickLetter(p, letters, random);
-      expect(letter, `repeat at task ${task}`).not.toBe(p.recent.at(-1));
+      expect(p.recent, `repeat at task ${task}`).not.toContain(letter);
 
       // Stages as they are now, after all previous answers.
       if (p.missesInRow >= 2) {
@@ -182,7 +269,7 @@ describe('simulation over 1000 tasks', () => {
     expect(p.taskCount).toBe(1000);
     expect(checkedWindows).toBeGreaterThan(500);
     expect(frustrations).toBeGreaterThan(0);
-    expect(p.introduced.length).toBeGreaterThan(6);
+    expect(p.introduced.length).toBeGreaterThan(10);
   });
 
   it.each([1, 2, 3, 4, 5])('shows new letters far more often than secure ones (seed %i)', (seed) => {
@@ -211,5 +298,60 @@ describe('simulation over 1000 tasks', () => {
     }
 
     expect(unsurePicks).toBeGreaterThan(securePicks * 1.3);
+  });
+});
+
+describe('a child that plays', () => {
+  const course = { order, active: letters };
+  /** Plays `count` tasks, 40 a day; right with `chance`. */
+  function play(offered: CaseMode[], count: number, chance: number, seed: number, ways: Ways = {}) {
+    const random = seeded(seed);
+    let now = readyWays(ways, course);
+    const asked: { letter: Letter; way: CaseMode }[] = [];
+    for (let i = 0; i < count; i++) {
+      const task = pickTask(now, offered, letters, random);
+      asked.push(task);
+      const day = `2026-01-${String(1 + Math.floor(i / 40)).padStart(2, '0')}`;
+      now = readyWays(learnt(now, { ...task, isRight: random() < chance, day }, course), course);
+    }
+    return { asked, ways: now };
+  }
+  const seeds = [1, 2, 3, 4, 5];
+
+  it.each([1, 0.9, 0.7])('sees many letters and none again within three tasks (right: %d)', (chance) => {
+    for (const offered of [['both'], ['upper', 'lower']] as CaseMode[][]) {
+      const distinct = seeds.flatMap((seed) => {
+        const all = play(offered, 60, chance, seed).asked.map((t) => t.letter);
+        all.forEach((letter, i) => expect(all.slice(Math.max(0, i - 3), i)).not.toContain(letter));
+        return [0, 20, 40].map((from) => new Set(all.slice(from, from + 20)).size);
+      });
+      expect(Math.min(...distinct)).toBeGreaterThanOrEqual(8);
+      expect(distinct.reduce((a, b) => a + b) / distinct.length).toBeGreaterThan(9);
+    }
+  });
+
+  it.each(seeds)('gets both forms in turn when they are mixed (seed %i)', (seed) => {
+    const { asked } = play(['upper', 'lower'], 200, 0.85, seed);
+    const upper = asked.filter((t) => t.way === 'upper').length;
+    expect(upper).toBeGreaterThan(60);
+    expect(upper).toBeLessThan(140);
+  });
+
+  it('that knows all letters still gets varied tasks', () => {
+    const all: Ways = { both: { ...progress(Object.fromEntries(letters.map((l) => [l, [5]]))), ...known(...letters) } };
+    for (const seed of seeds) {
+      const { asked } = play(['both'], 100, 1, seed, all);
+      expect(new Set(asked.slice(0, 20).map((t) => t.letter)).size).toBeGreaterThanOrEqual(12);
+      expect(new Set(asked.map((t) => t.letter)).size).toBeGreaterThanOrEqual(25);
+    }
+  });
+
+  it('that knows half of them gets the others far more often', () => {
+    const half = order.slice(0, 13);
+    const spec: Spec = Object.fromEntries(letters.map((l) => [l, half.includes(l) ? [5] : [2]]));
+    for (const seed of seeds) {
+      const { asked } = play(['both'], 60, 0.8, seed, { both: { ...progress(spec), introduced: letters, ...known(...half) } });
+      expect(asked.filter((t) => half.includes(t.letter)).length).toBeLessThan(22);
+    }
   });
 });

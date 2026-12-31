@@ -1,3 +1,4 @@
+import { dayOf } from '../learning/statistics';
 import { fieldsFor } from './audience';
 import { toBase64 } from './base64';
 import { APP, BackupError, readBackup, requireRestorable, VERSION } from './backup-format';
@@ -97,8 +98,7 @@ export async function exportBackup(
 
 /** With the date it has where the device is. */
 export function backupFileName(date: Date): string {
-  const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
-  return `alphabino-sicherung-${day}.json`;
+  return `alphabino-sicherung-${dayOf(date)}.json`;
 }
 
 /** How much there is that restoring would replace. */

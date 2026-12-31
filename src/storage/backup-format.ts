@@ -1,7 +1,9 @@
 import { getContent } from '../content';
 import type { Letter } from '../content';
-import type { LetterState, Progress, Stage } from '../learning/progress';
-import { caseModeOf } from '../learning/case-mode';
+import { CASE_MODES, caseModeOf } from '../learning/case-mode';
+import type { Latest, LetterState, Progress, Stage } from '../learning/progress';
+import { KNOWN_DAYS, KNOWN_STREAK } from '../learning/statistics';
+import type { Day, Statistics, Streak } from '../learning/statistics';
 import type { WithAudience } from './audience';
 import { Base64Error, fromBase64 } from './base64';
 import { isOwnPictureId } from './ids';
@@ -103,10 +105,41 @@ function createdAtOf(value: unknown): Date {
   return Number.isNaN(date.getTime()) ? damaged() : date;
 }
 
+/** Accepts any year a clock can show. */
+function day(value: unknown): Day {
+  return typeof value === 'string' && /^\d{4,6}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(value) ? value : damaged();
+}
+
+function countsOf(value: unknown): [right: number, wrong: number] {
+  const counts = listOf(value, count);
+  return counts.length === 2 ? [counts[0], counts[1]] : damaged();
+}
+
+function streakOf(value: unknown): Streak {
+  const { right, days } = fieldsOf(value);
+  const streak = { right: count(right), days: unique(listOf(days, day), (d) => d) };
+  const isPossible = streak.right >= 1 && streak.right <= KNOWN_STREAK && streak.days.length >= 1 && streak.days.length <= KNOWN_DAYS;
+  return isPossible ? streak : damaged();
+}
+
+function statisticsOf(value: unknown): Statistics {
+  const { days, streaks } = fieldsOf(value);
+  return {
+    days: Object.fromEntries(Object.entries(fieldsOf(days)).map(([key, counts]) => [day(key), byLetter(counts, countsOf)])),
+    streaks: byLetter(streaks, streakOf),
+  };
+}
+
+/** `items` if they are not more than a progress remembers. */
+const lastOnes = <T>(items: T[]): T[] => (items.length <= 3 ? items : damaged());
+
+function latestOf(value: unknown): Latest {
+  const { turn, ways } = fieldsOf(value);
+  return { turn: count(turn), ways: lastOnes(listOf(ways, (way) => oneOf(way, CASE_MODES))) };
+}
+
 function progressOf(value: unknown): Progress {
-  const { states, introduced, taskCount, missesInRow, recent } = fieldsOf(value);
-  const latest = listOf(recent, letter);
-  if (latest.length > 3) damaged();
+  const { states, introduced, taskCount, missesInRow, recent, latest, statistics } = fieldsOf(value);
   return {
     states: byLetter(states, (state): LetterState => {
       const { stage, lastSeen } = fieldsOf(state);
@@ -115,7 +148,10 @@ function progressOf(value: unknown): Progress {
     introduced: uniqueLetters(introduced),
     taskCount: count(taskCount),
     missesInRow: count(missesInRow),
-    recent: latest,
+    recent: lastOnes(listOf(recent, letter)),
+    // Missing in what comes from before version 1.2.
+    ...(latest === undefined ? {} : { latest: latestOf(latest) }),
+    ...(statistics === undefined ? {} : { statistics: statisticsOf(statistics) }),
   };
 }
 
@@ -140,12 +176,13 @@ function metadataOf(file: Fields, media: MediaInfo[]): Omit<Backup, 'media'> {
   const photo = (value: unknown) => ({ mediaId: reference(fieldsOf(value).mediaId, 'image') });
 
   const profiles = unique(listOf(file.profiles, (value): Profile => {
-    const { id: profileId, name, avatar, caseMode, active, standardOverrides } = fieldsOf(value);
+    const { id: profileId, name, avatar, caseMode, isMixed, active, standardOverrides } = fieldsOf(value);
     const profile: Profile = {
       id: id(profileId),
       name: text(name, TEXT_LENGTH),
       avatar: typeof avatar === 'string' ? avatar : photo(avatar),
       caseMode: caseModeOf(caseMode) ?? damaged(),
+      ...(isMixed === undefined ? {} : { isMixed: oneOf(isMixed, [true] as const) }),
       active: uniqueLetters(active),
       standardOverrides: byLetter(standardOverrides, id),
     };

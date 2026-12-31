@@ -46,13 +46,15 @@ async function enter(page: Page): Promise<void> {
   await expect(letterCard(page)).toBeVisible();
 }
 
-const progress = (page: Page) => page.evaluate(() => new Promise<{ taskCount: number; states: object } | undefined>((resolve) => {
+interface StoredProgress { taskCount: number; states: object; statistics?: object }
+/** What is stored for one way of writing, or with an empty one from before version 1.2. */
+const progress = (page: Page, way = ':both') => page.evaluate((key) => new Promise<StoredProgress | undefined>((resolve) => {
   const request = indexedDB.open('alphabino');
   request.onsuccess = () => {
-    const get = request.result.transaction('progress').objectStore('progress').get(['Willi', 'letters']);
+    const get = request.result.transaction('progress').objectStore('progress').get(['Willi', key]);
     get.onsuccess = () => { request.result.close(); resolve(get.result); };
   };
-}));
+}), `letters${way}`);
 
 const capital = (page: Page) => button(page, 'Großbuchstaben');
 const small = (page: Page) => button(page, 'Kleinbuchstaben');
@@ -607,6 +609,51 @@ test('the progress survives a reload and goes on', async ({ page }) => {
   await expect.poll(() => progress(page)).toMatchObject({ taskCount: 2, states: { W: { stage: 2 } } });
 });
 
+test('progress of version 1.1 goes on in the way of writing to be seen, and is still there for the others', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2026, 11, 31, 18, 0));
+  const old = { states: { W: { stage: 3, lastSeen: 8 } }, introduced: ['W'], taskCount: 8, missesInRow: 0, recent: ['W'] };
+  await visit(page);
+  await expect(page.getByLabel('Name des Kindes')).toBeVisible();
+  await store(page, [
+    { store: 'profiles', value: child('Willi', { active: ['W'] }) }, { store: 'progress', value: old, key: ['Willi', 'letters'] },
+  ]);
+  await enter(page);
+  await pick(page, 'Wal').tap();
+  await expect.poll(() => progress(page)).toMatchObject({
+    taskCount: 9, states: { W: { stage: 4 } }, statistics: { days: { '2026-12-31': { W: [1, 0] } } },
+  });
+  await next(page).tap();
+  // The first try decides, and how the letter was to be seen then.
+  await capital(page).tap();
+  await expectForms(page, 'w');
+  await pick(page, (await wordsOf(page)).find((word) => word !== 'Wal')!).tap();
+  await settled(page);
+  await capital(page).tap();
+  await expectForms(page, 'W w');
+  await pick(page, 'Wal').tap();
+  await expect.poll(() => progress(page, ':lower')).toMatchObject({
+    taskCount: 9, states: { W: { stage: 2 } }, statistics: { days: { '2026-12-31': { W: [0, 1] } } },
+  });
+  expect(await progress(page)).toMatchObject({ taskCount: 9 });
+  expect(await progress(page, ':upper')).toBeUndefined();
+  expect(await progress(page, '')).toEqual(old);
+});
+
+test('a task that is left or reloaded before it is solved does not count', async ({ page }) => {
+  await openLetters(page, ['W']);
+  const wrong = async () => pick(page, (await wordsOf(page)).find((word) => word !== 'Wal')!).tap();
+  await wrong();
+  await button(page, 'Zum Menü').tap();
+  await button(page, 'Buchstaben lernen').tap();
+  await settled(page);
+  await wrong();
+  await enter(page);
+  await pick(page, 'Wal').tap();
+  // Left at once: what is solved counts.
+  await button(page, 'Zum Menü').tap();
+  await expect.poll(() => progress(page)).toMatchObject({ taskCount: 1, missesInRow: 0, states: { W: { stage: 1 } } });
+});
+
 test('goes on when parents have chosen other letters', async ({ page }) => {
   await openLetters(page, ['W']);
   await pick(page, 'Wal').tap();
@@ -628,6 +675,22 @@ test('a failed save does not stop the child', async ({ page }) => {
   await next(page).tap();
   await expect(pick(page, 'Wal')).toBeVisible();
   expect(errors.join()).toContain('QuotaExceededError');
+});
+
+test('an answer that could not be saved is saved with the next one', async ({ page }) => {
+  await openLetters(page, ['W']);
+  await page.evaluate(() => {
+    const { put } = IDBObjectStore.prototype;
+    IDBObjectStore.prototype.put = () => {
+      IDBObjectStore.prototype.put = put;
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await pick(page, 'Wal').tap();
+  await next(page).tap();
+  expect(await progress(page)).toBeUndefined();
+  await pick(page, 'Wal').tap();
+  await expect.poll(() => progress(page)).toMatchObject({ taskCount: 2, states: { W: { stage: 2 } } });
 });
 
 test('a storage that cannot be read shows parents a message, and the progress stays untouched', async ({ page }) => {

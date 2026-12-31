@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import type { Progress } from '../learning/progress';
 import { openDatabase } from './db';
 import { addMedia, changeWithMedia, newMedia } from './media';
 
@@ -24,3 +25,8 @@ export async function putMedia(content: ArrayBuffer, mime: string): Promise<stri
 
 /** Media in use stays. */
 export const deleteMedia = (id: string): Promise<void> => changeWithMedia(async () => [id]);
+
+/** Stores a progress under a key of its own, like "letters", which versions before 1.2 had for all ways of writing. */
+export async function putProgress(profileId: string, key: string, progress: Progress): Promise<void> {
+  await (await openDatabase()).put('progress', progress, [profileId, key]);
+}

@@ -1,7 +1,8 @@
 import { letterSounds } from '../../audio/letter-sounds';
 import { getContent } from '../../content';
-import { toggled } from '../../learning/case-mode';
+import { toggled, withChoice } from '../../learning/case-mode';
 import type { LetterForm } from '../../learning/case-mode';
+import { dayOf } from '../../learning/statistics';
 import { el } from '../../screens/dom';
 import type { Nav, Screen } from '../../screens/frame';
 import { iconButton } from '../../screens/icons';
@@ -11,7 +12,7 @@ import { loadLibrary } from '../../storage/library';
 import type { Library } from '../../storage/library';
 import { changeProfile } from '../../storage/profiles';
 import type { Profile } from '../../storage/profiles';
-import { loadProgress, saveProgress } from '../../storage/progress';
+import { answerSaver, loadWays } from '../../storage/progress';
 import { createBoard } from './board';
 import { createGame } from './game';
 import type { Game } from './game';
@@ -29,15 +30,14 @@ const NEXT_LIMIT_MS = 500;
 
 const wait = (ms: number) => new Promise<void>((resolve) => { setTimeout(resolve, ms); });
 
-async function load(profile: Profile, images: Images): Promise<{ game: Game; library: Library }> {
+/** The way of writing of `child` may change while it plays. */
+async function load(child: Profile, images: Images): Promise<{ game: Game; library: Library }> {
   const content = getContent('de');
-  const [library, progress] = await answerInTime(Promise.all([
-    loadLibrary(profile, content),
-    loadProgress(profile.id, MODE_ID),
-  ]));
+  const [library, ways] = await answerInTime(Promise.all([loadLibrary(child, content), loadWays(child.id, { modeId: MODE_ID })]));
   await letterFontReady();
   const game = createGame({
-    content, library, progress, active: profile.active, random: Math.random, isBroken: images.isBroken,
+    content, library, ways, active: child.active, offered: () => [child.caseMode],
+    today: () => dayOf(new Date()), random: Math.random, isBroken: images.isBroken,
   });
   return { game, library };
 }
@@ -54,7 +54,7 @@ export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
   const images = createImages();
   let leave = () => {};
   let left = false;
-  load(profile, images).then(
+  load(child, images).then(
     ({ game, library }) => {
       if (left) return;
       leave = play(root, nav, game, images, child);
@@ -76,6 +76,7 @@ export const lettersScreen = (profile: Profile): Screen => (root, nav) => {
 /** Runs the game in `root` until the returned function is called. Keeps the way of writing in `child` up to date. */
 function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Profile): () => void {
   const { speaker } = nav;
+  const save = answerSaver(child.id, { modeId: MODE_ID }, game.course);
   /** Changes with every tap that counts; whatever goes on by itself stops when it has changed. */
   let turn = 0;
   let isChanging = false;
@@ -128,14 +129,14 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
       child.caseMode = caseMode;
       board.showLetter(game.task.letter, caseMode);
       // Goes on when the child leaves. Playing on matters more than this setting.
-      changeProfile(child.id, (newest) => ({ ...newest, caseMode })).catch((error: unknown) => console.error('Forms not saved', error));
+      changeProfile(child.id, (newest) => withChoice(newest, caseMode)).catch((error: unknown) => console.error('Forms not saved', error));
     },
     onPick: onTap((picture) => {
       beginChange();
-      const progress = game.choose(picture);
-      if (progress) {
-        // Playing on matters more than this one answer.
-        saveProgress(child.id, MODE_ID, progress).catch((error: unknown) => console.error('Progress not saved', error));
+      const answer = game.choose(picture, child.caseMode);
+      if (answer) {
+        // Playing on matters more than this one answer, which is tried again with the next one.
+        save(answer).catch((error: unknown) => console.error('Progress not saved', error));
         board.showSolution(picture, game.pictures.length > 1);
       } else {
         board.wiggle(picture);

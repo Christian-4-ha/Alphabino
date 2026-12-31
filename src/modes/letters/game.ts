@@ -1,9 +1,12 @@
 import type { Content, Letter, Picture } from '../../content';
-import { pickLetter } from '../../learning/picker';
-import { emptyProgress, introOrder, recordAnswer } from '../../learning/progress';
-import type { Progress } from '../../learning/progress';
+import type { CaseMode } from '../../learning/case-mode';
+import { pickTask } from '../../learning/picker';
+import { introOrder } from '../../learning/progress';
+import type { Day } from '../../learning/statistics';
 import { buildTask } from '../../learning/task';
 import type { LetterTask } from '../../learning/task';
+import { learnt, readyWays } from '../../learning/ways';
+import type { Answer, Course, Ways } from '../../learning/ways';
 import { isOwnPictureId } from '../../storage/ids';
 import type { Library } from '../../storage/library';
 
@@ -11,8 +14,11 @@ export interface GameSetup {
   content: Content;
   library: Library;
   active: Letter[];
-  /** Undefined for a child that plays for the first time. */
-  progress: Progress | undefined;
+  /** What the child has learnt. Empty if it plays for the first time. */
+  ways: Ways;
+  /** The ways of writing the next task may come in. Asked before every task. */
+  offered(): CaseMode[];
+  today(): Day;
   /** Returns values in [0, 1). */
   random: () => number;
   /** True for a picture that cannot be shown. That may turn out late. */
@@ -22,13 +28,16 @@ export interface GameSetup {
 /** One child's tasks, one after the other. Knows the rules, but nothing of screen and sound. */
 export interface Game {
   readonly task: LetterTask;
+  /** The way of writing the task was chosen for, one of those offered. */
+  readonly way: CaseMode;
+  readonly course: Course;
   readonly solved: boolean;
   /** Another task for the same letter, without the pictures that are broken. */
   replaceBroken(): void;
   /** All pictures of the letter asked that can be shown, the standard first. */
   readonly pictures: Picture[];
-  /** Takes a tap on one of the options. The progress to save, if that solved the task. */
-  choose(picture: Picture): Progress | undefined;
+  /** Takes a tap on one of the options while the letter is to be `seen` like this. The answer to save, if that solved the task. */
+  choose(picture: Picture, seen: CaseMode): Answer | undefined;
   /** The one of `pictures` to be seen after the solution. */
   readonly shown: Picture;
   /** Goes on to the next of `pictures`; after the last one it starts again. */
@@ -36,10 +45,10 @@ export interface Game {
   next(): void;
 }
 
-export function createGame({ content, library, active, progress: stored, random, isBroken }: GameSetup): Game {
+export function createGame({ content, library, active, ways: stored, offered, today, random, isBroken }: GameSetup): Game {
   const withOwnPicture = content.letters.filter((l) => library.byLetter[l].some((p) => isOwnPictureId(p.id)));
-  const order = introOrder(content.introOrder, withOwnPicture);
-  let progress = stored ?? emptyProgress(order, active);
+  const course: Course = { order: introOrder(content.introOrder, withOwnPicture), active };
+  let ways = readyWays(stored, course);
 
   function picturesOf(letter: Letter): Picture[] {
     const good = library.byLetter[letter].filter((p) => !isBroken(p));
@@ -51,31 +60,40 @@ export function createGame({ content, library, active, progress: stored, random,
   }
   let task: LetterTask;
   let shown: Picture;
-  let missed: boolean;
+  let way: CaseMode;
+  /** How the letter was to be seen at the first wrong try. It decides about the task. */
+  let missedIn: CaseMode | undefined;
   let solved: boolean;
   function begin(letter: Letter): void {
     task = taskFor(letter);
     [shown] = picturesOf(letter);
-    missed = false;
+    missedIn = undefined;
     solved = false;
   }
-  const next = () => begin(pickLetter(progress, active, random));
+  function next(): void {
+    const choice = pickTask(ways, offered(), active, random);
+    way = choice.way;
+    begin(choice.letter);
+  }
   next();
 
   return {
     get task() { return task; },
+    get way() { return way; },
+    course,
     get solved() { return solved; },
     get pictures() { return picturesOf(task.letter); },
     replaceBroken: () => begin(task.letter),
-    choose(picture) {
+    choose(picture, seen) {
       if (solved) return undefined;
       if (picture.id !== task.correctId) {
-        missed = true;
+        missedIn ??= seen;
         return undefined;
       }
       solved = true;
-      progress = recordAnswer(progress, task.letter, !missed, order, active);
-      return progress;
+      const answer: Answer = { way: missedIn ?? seen, letter: task.letter, isRight: missedIn === undefined, day: today() };
+      ways = readyWays(learnt(ways, answer, course), course);
+      return answer;
     },
     get shown() { return shown; },
     showAnother() {

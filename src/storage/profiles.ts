@@ -1,16 +1,15 @@
 import type { Letter } from '../content';
 import { caseModeOf } from '../learning/case-mode';
-import type { CaseMode } from '../learning/case-mode';
+import type { WithChoice } from '../learning/case-mode';
 import { openDatabase } from './db';
 import { addMedia, changeWithMedia } from './media';
 import type { MediaRef, NewMedia } from './media';
 
-export interface Profile {
+export interface Profile extends WithChoice {
   id: string;
   name: string;
   /** Name of an animal picture, or a photo. */
   avatar: string | MediaRef;
-  caseMode: CaseMode;
   active: Letter[];
   /** Picture ids that replace the general standard for this child. */
   standardOverrides: Partial<Record<Letter, string>>;

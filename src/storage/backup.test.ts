@@ -1,14 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Progress } from '../learning/progress';
+import { dayOf } from '../learning/statistics';
+import type { Answer } from '../learning/ways';
 import { backupFileName, countStored, exportBackup, importBackup, restoreBackup } from './backup';
 import { readBackup } from './backup-format';
 import { openDatabase } from './db';
-import { bytes, clearDatabase } from './db.testkit';
+import { bytes, clearDatabase, putProgress } from './db.testkit';
 import { changeWithMedia, getMediaUrl, getRecording, saveRecording } from './media';
 import { listOwnPictures, saveOwnPicture } from './pictures';
 import { listProfiles, saveProfile } from './profiles';
 import type { Profile } from './profiles';
-import { loadProgress, saveProgress } from './progress';
+import { answerSaver, loadStatistics, loadWays } from './progress';
 import { getSettings, saveSettings } from './settings';
 
 const child = (id: string, change: Partial<Profile> = {}): Profile => ({
@@ -24,8 +26,8 @@ async function fill(): Promise<void> {
   await saveProfile(child('z', { name: 'Zoë „Zo“ 🦊', avatar: { mediaId: 'face' }, standardOverrides: { M: 'own:willi' } }),
     { id: 'face', bytes: bytes(1, 2, 3), mime: 'image/jpeg' });
   await saveProfile(child('a', { caseMode: 'upper' }));
-  await saveProgress('z', 'letters', progress(3));
-  await saveProgress('z', 'writing', progress(7));
+  await putProgress('z', 'letters', progress(3));
+  await putProgress('z', 'writing', progress(7));
   await saveOwnPicture({ id: 'own:willi', letter: 'W', word: 'Willi', image: { mediaId: 'photo' } },
     { photo: { id: 'photo', bytes: allBytes, mime: 'image/jpeg' }, asStandard: true });
   await saveOwnPicture({ id: 'own:auto', letter: 'A', word: 'Auto', image: { mediaId: 'car' } },
@@ -118,8 +120,8 @@ describe('export', () => {
     expect((await listProfiles()).map((p) => p.avatar)).toEqual(['fuchs', 'fuchs']);
     expect((await listOwnPictures()).map((p) => p.word)).toEqual(['Auto']);
     expect(await getRecording('letter:M')).toBeNull();
-    expect(await loadProgress('gone', 'letters')).toBeUndefined();
-    expect(await loadProgress('z', 'letters')).toEqual(progress(3));
+    expect(await loadWays('gone', { modeId: 'letters' })).toEqual({});
+    expect((await loadWays('z', { modeId: 'letters' })).both).toEqual(progress(3));
   });
 });
 
@@ -212,6 +214,79 @@ describe('for whom a picture is', () => {
   });
 });
 
+describe('ways of writing and statistics', () => {
+  const letterMode = { modeId: 'letters' };
+  const course = { order: ['M', 'A', 'L', 'O'] as Answer['letter'][], active: ['M', 'A', 'L', 'O'] as Answer['letter'][] };
+  async function play(): Promise<void> {
+    const save = answerSaver('z', letterMode, course);
+    const right = (way: Answer['way'], day: string): Answer => ({ way, letter: 'M', isRight: true, day });
+    for (const day of ['2026-12-30', '2026-12-30', '2026-12-30', '2026-12-31', '2026-12-31']) await save(right('upper', day));
+    await save({ way: 'lower', letter: 'A', isRight: false, day: '2026-12-31' });
+    await answerSaver('z', { modeId: 'write', variant: 'free' }, course)(right('both', '2026-12-31'));
+    await saveProfile(child('a', { caseMode: 'lower', isMixed: true }));
+  }
+
+  it('come back completely', async () => {
+    await play();
+    const [before, statistics] = [await contentOfDatabase(), await loadStatistics('z', letterMode, ['M'])];
+    const file = await exported();
+    expect((await parse(file)).progress.map((p: Json) => p.modeId)).toEqual(['letters', 'letters:lower', 'letters:upper', 'write:free:both', 'writing']);
+    await clearDatabase();
+    await importBackup(file);
+    expect(await contentOfDatabase()).toEqual(before);
+    expect(await loadStatistics('z', letterMode, ['M'])).toEqual(statistics);
+    expect(statistics.upper).toEqual([{ letter: 'M', right: 5, wrong: 0, isKnown: true }]);
+    expect((await listProfiles())[1]).toMatchObject({ caseMode: 'lower', isMixed: true });
+  });
+
+  it('are missing in backups of 1.0 and 1.1, whose progress is where every way of writing starts', async () => {
+    const file = await exported();
+    expect(Object.keys((await parse(file)).progress[0].progress).sort()).toEqual(['introduced', 'missesInRow', 'recent', 'states', 'taskCount']);
+    // What is there now does not mix with it.
+    await play();
+    await importBackup(file);
+    expect(await loadWays('z', letterMode)).toEqual({ upper: progress(3), lower: progress(3), both: progress(3) });
+  });
+
+  it('can be restored whatever the clock of the device said', async () => {
+    const save = answerSaver('z', letterMode, course);
+    for (const date of [new Date(0), new Date(8.64e15), new Date(2026, 1, 29)]) {
+      await save({ way: 'both', letter: 'M', isRight: true, day: dayOf(date) });
+    }
+    const before = await contentOfDatabase();
+    await importBackup(await exported());
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+
+  const upper = (j: Json) => j.progress.find((p: Json) => p.modeId === 'letters:upper').progress;
+  it.each<[string, (json: Json) => void]>([
+    ['a day that is none', (j) => { upper(j).statistics.days['2026-13-01'] = {}; }],
+    ['a harmful day', (j) => { upper(j).statistics.days = JSON.parse('{"__proto__":{"M":[1,0]}}'); }],
+    ['an unknown letter', (j) => { upper(j).statistics.days['2026-12-31'] = { constructor: [1, 0] }; }],
+    ['a count too few', (j) => { upper(j).statistics.days['2026-12-31'].M = [1]; }],
+    ['a count too many', (j) => { upper(j).statistics.days['2026-12-31'].M = [1, 0, 0]; }],
+    ['a negative count', (j) => { upper(j).statistics.days['2026-12-31'].M = [1, -1]; }],
+    ['no days', (j) => { delete upper(j).statistics.days; }],
+    ['no streaks', (j) => { delete upper(j).statistics.streaks; }],
+    ['an endless streak', (j) => { upper(j).statistics.streaks.M.right = 6; }],
+    ['a streak of nothing', (j) => { upper(j).statistics.streaks.M.right = 0; }],
+    ['a streak on the same day twice', (j) => { upper(j).statistics.streaks.M.days = ['2026-12-31', '2026-12-31']; }],
+    ['a streak on no day', (j) => { upper(j).statistics.streaks.M.days = []; }],
+    ['a streak on too many days', (j) => { upper(j).statistics.streaks.M.days = ['2026-12-29', '2026-12-30', '2026-12-31']; }],
+    ['statistics that are null', (j) => { upper(j).statistics = null; }],
+    ['a turn that is no number', (j) => { upper(j).latest.turn = '1'; }],
+    ['an unknown way of writing', (j) => { upper(j).latest.ways = ['mixed']; }],
+    ['too many ways of writing', (j) => { upper(j).latest.ways = ['both', 'both', 'both', 'both']; }],
+    ['half a last choice', (j) => { j.profiles[1].isMixed = 'yes'; }],
+  ])('are refused with %s', async (_name, change) => {
+    await play();
+    const file = await spoilt(change);
+    const before = await contentOfDatabase();
+    await expect(importBackup(file)).rejects.toMatchObject({ reason: 'damaged' });
+    expect(await contentOfDatabase()).toEqual(before);
+  });
+});
+
 describe('import', () => {
   it('brings back everything on a new device, bit by bit', async () => {
     const before = await contentOfDatabase();
@@ -229,7 +304,7 @@ describe('import', () => {
     const file = await exported();
     await clearDatabase();
     await saveProfile(child('other'));
-    await saveProgress('other', 'letters', progress(1));
+    await putProgress('other', 'letters', progress(1));
     await saveRecording('letter:B', { id: 'b', bytes: bytes(1), mime: 'audio/mp4' });
     await importBackup(file);
     expect(await contentOfDatabase()).toEqual(before);
