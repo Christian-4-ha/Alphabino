@@ -1,4 +1,5 @@
 import { drawing } from '../../screens/dom';
+import { LINES } from '../../writing/lines';
 import { patiently } from './patience';
 
 /*
@@ -15,8 +16,6 @@ const HEIGHT = 125;
 const LINE_INSET = 5;
 /** Between the two forms of a letter. */
 const GAP = 15;
-/** Where Andika Bold ends: tall letters, small ones and those that hang below. Capitals stay a little under the first. */
-const LINES = { ascender: -78, middle: -50.4, base: 0.6, descender: 23.5 };
 /** Another font is better than no letter. */
 const FONT_LIMIT_MS = 2_000;
 
