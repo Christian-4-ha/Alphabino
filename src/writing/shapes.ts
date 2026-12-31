@@ -86,8 +86,10 @@ const ALTERNATIVES: Record<string, string[][]> = {
   I: [['M25 -70L25 -1']],
   // With a bar on top.
   J: [['M34.8 -70L34.8 -23C34.8 -8 29 -1 18 -1C12 -1 7 -4 3.5 -10', 'M15 -70L48 -70']],
-  // The middle ending halfway, the legs upright or apart.
-  M: [['M17.5 -70L10 -1', 'M17.5 -70L45 -36L71.5 -70L80 -1'], ['M12 -70L12 -1', 'M12 -70L41 -30L70 -70L70 -1']],
+  // The waist not going back to the stem, and the upper half smaller.
+  B: [['M14.8 -70L14.8 -1', 'M14.8 -70L27 -70C38 -70 42 -65 42 -57C42 -48 38 -44 29 -42C46 -42 54 -34 54 -21C54 -7 45 -1 31 -1L14.8 -1']],
+  // The middle ending halfway, the legs upright or apart, or all of it a zigzag.
+  M: [['M28 -70L6 -1', 'M28 -70L45 -14L62 -70L84 -1'], ['M17.5 -70L10 -1', 'M17.5 -70L45 -36L71.5 -70L80 -1'], ['M12 -70L12 -1', 'M12 -70L41 -30L70 -70L70 -1']],
   // The tail inside or across the line.
   Q: [['M36 -70C22 -70 11.2 -56 11.2 -35.5C11.2 -14.5 21.5 -1 36 -1C50.5 -1 60.8 -14.5 60.8 -35.5C60.8 -56 50 -70 36 -70', 'M38 -25L62 1']],
   // Like the small one.

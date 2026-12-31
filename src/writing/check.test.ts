@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getContent } from '../content';
 import { seeded } from '../learning/seeded.testkit';
 import { checkLetter, checkPair, checkTraced } from './check';
-import { distorted, scribble, written } from './childish.testkit';
+import { blindly, distorted, plain, remembered, scribble } from './childish.testkit';
 import type { Ink } from './childish.testkit';
 import type { Point } from './path';
 import { pointsOf } from './path';
@@ -80,6 +80,10 @@ describe('checking a letter', () => {
   it('takes the forms that schools teach', () => {
     expect(checkLetter([line('M0 -70L0 0')], 'I')).toBe('fits');
     expect(checkLetter([line('M0 -76L0 0')], 'l')).toBe('fits');
+    // In one go, starting and ending at the bottom.
+    expect(checkLetter([line('M2 0L0 -68L20 -70L38 -60L36 -46L6 -36L44 -30L46 -10L30 0L6 0')], 'B')).toBe('fits');
+    // A zigzag, with legs far apart.
+    expect(checkLetter([line('M0 0L22 -70L38 -16L56 -70L78 0')], 'M')).toBe('fits');
     // The bar on top does not quite touch and yet is no dot.
     expect(checkLetter([line('M10 -76L37 -75'), line('M25 -68L25 0'), line('M8 0L40 0')], 'I')).toBe('fits');
     expect(checkLetter([...ink('Z'), line('M14 -35L45 -35')], 'Z')).toBe('fits');
@@ -99,7 +103,11 @@ describe('checking a letter', () => {
     expect(checkLetter([...ink('S'), ...at(ink('S'), 2, -1)], 'S')).toBe('fits');
     const zigzag = Array.from({ length: 30 }, (_, i) => ({ x: i % 2 ? 70 : 0, y: -75 + 2.6 * i }));
     const spiral = Array.from({ length: 160 }, (_, i) => ({ x: 25 + (25 - i / 10) * Math.cos(i / 5), y: -35 + (34 - i / 8) * Math.sin(i / 5) }));
-    for (const form of FORMS) for (const scrawl of [zigzag, spiral]) expect(checkLetter([scrawl], form), form).not.toBe('fits');
+    const few = Array.from({ length: 90 }, (_, i) => ({ x: 25 + (25 - i / 6) * Math.cos(i / 5), y: -14 + (36 - i / 5) * Math.sin(i / 5) }));
+    for (const form of FORMS) for (const scrawl of [zigzag, spiral, few]) expect(checkLetter([scrawl], form), form).not.toBe('fits');
+    const rounds = Array.from({ length: 80 }, (_, i) => ({ x: 30 + (23 + i / 40) * Math.cos(i / 5), y: -35 + 34 * Math.sin(i / 5) }));
+    expect(checkLetter([rounds], 'O')).toBe('fits');
+    expect(checkLetter([rounds], 'g')).not.toBe('fits');
   });
 
   it('leaves the strokes alone and always says the same', () => {
@@ -114,10 +122,10 @@ describe('unsteady hands', () => {
   it('are understood, and another letter is not taken for the right one', () => {
     const random = seeded(2026);
     let [right, wrong, other] = [0, 0, 0];
-    const rounds = 3;
-    for (let round = 0; round < rounds; round++) {
+    const ways = [distorted, remembered, blindly];
+    for (const [round, way] of ways.entries()) {
       for (const [i, form] of FORMS.entries()) {
-        const strokes = written(form, random, 'medium');
+        const strokes = way(plain(form, random), random, 'medium');
         if (checkLetter(strokes, form) === 'fits') right++;
         // A few others each time; scripts/measure-writing.mjs takes all of them.
         for (let step = 1; step <= 5; step++) {
@@ -128,7 +136,7 @@ describe('unsteady hands', () => {
         }
       }
     }
-    expect(right / (rounds * FORMS.length)).toBeGreaterThan(0.95);
+    expect(right / (ways.length * FORMS.length)).toBeGreaterThan(0.95);
     expect(wrong / other).toBeLessThan(0.01);
   });
 

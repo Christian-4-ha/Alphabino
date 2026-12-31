@@ -4,7 +4,7 @@
  *
  *   node scripts/measure-writing.mjs [first seed] [seeds] [rounds]
  *
- * Seeds below 1000 were used while the check was built and adjusted. For
+ * Seeds below 9200 were used while the check was built and adjusted. For
  * numbers that mean something take others, as the default does.
  */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -17,7 +17,7 @@ const load = async () => (await runnerImport(`${root}/src/writing/measure.testki
 const AT_ONCE = 2;
 
 if (isMainThread) {
-  const [first = 9001, seeds = 4, rounds = 5] = process.argv.slice(2).map(Number);
+  const [first = 9201, seeds = 4, rounds = 5] = process.argv.slice(2).map(Number);
   const waiting = Array.from({ length: seeds }, (_, i) => first + i);
   const parts = [];
   const work = async () => {

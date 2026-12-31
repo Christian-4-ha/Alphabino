@@ -31,8 +31,11 @@ export interface PairVerdict {
 /** How far from its shape a letter may be. The values were found with scripts/measure-writing.mjs. */
 const MOST_COST = 0.18;
 /** The longest piece that may be missing or too much, in sizes of the letter. */
-const MOST_GAP = 0.32;
+const MOST_GAP = 0.38;
 const MOST_EXCESS = 0.3;
+/** More may be too much if no other letter comes close, by this factor. */
+const MOST_CLEAR_EXCESS = 0.5;
+const CLEAR = 1.2;
 /** Less for a plain line, which an r or t is as well, but for a little more. */
 const MOST_BESIDE_LINE = 0.1;
 const PLAIN_LINES = 'Il';
@@ -41,6 +44,10 @@ const BENEFIT = 1.35;
 const HEAD_START = 0.015;
 /** When going over a line again becomes scribbling, in lengths of the shape. */
 const MOST_INK = 2.6;
+/** How often a line may go round before it is a spiral. Only an O may be painted round and round. */
+const MOST_TURNS = 1.6;
+const ROUND = 'Oo';
+const SHARP = 1.2;
 /** Nothing speaks against a letter as long as this much of the drawing does not belong to it. */
 const STRAY = 0.15;
 
@@ -57,10 +64,11 @@ const DOTTED = 'ij';
 const WOULD_BE_DOTTED = 'IlJ';
 
 /**
- * What a line that ends where it began can be. A child may well begin an a, d
- * or q with a ring and lift the finger before the stem follows.
+ * What a line that ends where it began cannot be, for a stem is missing. A
+ * child may well begin such a letter with a ring and lift the finger before
+ * the stem follows.
  */
-const RINGS = 'DOo';
+const RING_AND_STEM = 'Qabdgpq';
 const CLOSED = 0.25;
 
 interface Template {
@@ -83,8 +91,8 @@ const SAME_BUT_PLACE = 'py';
 const SAME_BUT_ARMS = 'k';
 // Drawn exactly, they are 50 and 70 high, have their middle at -13 and -35, and the arms begin at 0.36 of the height
 // and at the top. Between these limits both are right.
-const SMALL_UP_TO = 66;
-const CAPITAL_FROM = 53;
+const SMALL_UP_TO = 68;
+const CAPITAL_FROM = 50.5;
 const SMALL_BELOW = -30;
 const CAPITAL_ABOVE = -18;
 const SMALL_ARMS_BELOW = 0.08;
@@ -120,6 +128,14 @@ function boxOf(points: readonly Point[]): Box {
 const extentOf = ({ left, right, top, bottom }: Box): number => Math.max(right - left, bottom - top);
 const isLine = (stroke: readonly Point[]): boolean => extentOf(boxOf(stroke)) >= SPECK;
 
+/** How often `line` goes round in one direction, in a letter of this `size`. */
+function turnsOf(line: readonly Point[], size: number): number {
+  // Coarse, so that trembling does not count, nor do corners and going back on the same line.
+  const directions = directionsAt(evenly(line, Math.ceil((8 * lengthOf(line)) / size)));
+  const angles = directions.slice(1).map(({ x, y }, i) => Math.atan2(directions[i]!.x * y - directions[i]!.y * x, directions[i]!.x * x + directions[i]!.y * y));
+  return Math.abs(angles.reduce((sum, angle) => sum + (Math.abs(angle) < SHARP ? angle : 0), 0)) / (2 * Math.PI);
+}
+
 /** A mark above everything else that can be the dot of an i, be it a touch, a ring or a dash. */
 function dotOf(strokes: Strokes): { stroke: readonly Point[]; isApart: boolean } | undefined {
   for (const stroke of strokes) {
@@ -142,11 +158,13 @@ class Drawing {
   /** With everything that is a line, and without the one that is a dot. */
   private readonly whole?: Cloud;
   private readonly undotted?: Cloud;
+  private readonly isSpiral: boolean;
   private readonly matches = new Map<Template, Match>();
 
   constructor(strokes: Strokes) {
     this.lines = strokes.filter(isLine);
     this.box = boxOf(this.lines.flat());
+    this.isSpiral = this.lines.some((line) => turnsOf(line, extentOf(this.box)) > MOST_TURNS);
     if (this.lines.length === 0 || extentOf(this.box) < SMALLEST) return;
     this.whole = cloudOf(this.lines);
     this.dot = dotOf(strokes);
@@ -169,16 +187,16 @@ class Drawing {
   /** Whether it could be `form`, with no look at other letters. */
   resembles(form: string): boolean {
     const match = this.match(form, HOPELESS + MOST_COST);
-    if (!match || match.cost > MOST_COST || match.gap > MOST_GAP || match.excess > (PLAIN_LINES.includes(form) ? MOST_BESIDE_LINE : MOST_EXCESS)) return false;
-    if (this.isScribbled(form) || (this.isRing && !RINGS.includes(form))) return false;
+    if (!match || match.cost > MOST_COST || match.gap > MOST_GAP || match.excess > (PLAIN_LINES.includes(form) ? MOST_BESIDE_LINE : MOST_CLEAR_EXCESS)) return false;
+    if (this.isScribbled(form) || (this.isRing && RING_AND_STEM.includes(form))) return false;
     return !(WOULD_BE_DOTTED.includes(form) && this.dot?.isApart);
   }
 
   /** Whether it is `form` rather than any other letter, but perhaps in the wrong size. */
   isRather(form: string): boolean {
     if (!this.resembles(form)) return false;
-    const own = this.match(form)!.cost;
-    const better = (own - HEAD_START) / BENEFIT;
+    const { cost: own, excess } = this.match(form)!;
+    const better = excess > MOST_EXCESS ? own * CLEAR : (own - HEAD_START) / BENEFIT;
     if (better <= 0) return true;
     return FORMS.every((rival) => {
       if (lookAlike(form, rival) || (DOTTED.includes(rival) && !DOTTED.includes(form))) return true;
@@ -209,6 +227,7 @@ class Drawing {
   }
 
   private isScribbled(form: string): boolean {
+    if (this.isSpiral && !ROUND.includes(form)) return true;
     const { cloud } = templates.get(form)![0]!;
     const scale = Math.max(cloud.width, cloud.height) / Math.max(this.whole!.width, this.whole!.height);
     return this.whole!.length * scale > MOST_INK * cloud.length;

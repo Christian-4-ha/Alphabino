@@ -195,8 +195,6 @@ export function plain(form: string, random: Random): Ink {
   return others[Math.floor(random() * others.length)]!.map((points) => [...points]);
 }
 
-export const written = (form: string, random: Random, level: Level): Ink => distorted(plain(form, random), random, level);
-
 /*
  * The second way of making children's writing. The limits of the check were
  * found with the one above; this one, which knows letters only as a few places
@@ -260,10 +258,10 @@ export function remembered(ink: Ink, random: Random, level: Level): Ink {
 }
 
 /*
- * The third way was only added when the check was finished and has had no
- * influence on it: the hand knows where to turn and how far to go, not where
- * it is. Mistakes add up along a line, so rings do not close and lines miss
- * each other.
+ * The third way: the hand knows where to turn and how far to go, not where it
+ * is. Mistakes add up along a line, so rings do not close and lines miss each
+ * other. It came last; the check had to be more patient about the size and
+ * longer extra pieces because of it, and because of real writing.
  */
 
 const UNSTEADINESS: Record<Level, number> = { light: 0.8, medium: 1.6, strong: 2.5 };
