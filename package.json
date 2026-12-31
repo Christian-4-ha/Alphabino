@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
+    "freeze": "playwright test -c saved-states/freeze.config.ts",
     "pictures": "node scripts/copy-pictures.mjs",
     "icons": "node scripts/make-icons.mjs"
   },

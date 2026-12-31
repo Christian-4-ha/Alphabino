@@ -1,0 +1,2 @@
+# Their checksums count every byte.
+saved-states/** -text
