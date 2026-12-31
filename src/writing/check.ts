@@ -1,5 +1,5 @@
 import type { LetterForm } from '../learning/case-mode';
-import { cloudOf, compare, directionsAt, evenly, lengthOf } from './compare';
+import { cloudOf, compare, directionsAt, evenly, lengthOf, mirrored } from './compare';
 import type { Cloud, Match } from './compare';
 import type { Point } from './path';
 import { alternativesOf, FORMS, shapeOf } from './shapes';
@@ -31,23 +31,20 @@ export interface PairVerdict {
 /** How far from its shape a letter may be. The values were found with scripts/measure-writing.mjs. */
 const MOST_COST = 0.18;
 /** The longest piece that may be missing or too much, in sizes of the letter. */
-const MOST_GAP = 0.38;
+const MOST_GAP = 0.33;
 const MOST_EXCESS = 0.3;
-/** More may be too much if no other letter comes close, by this factor. */
-const MOST_CLEAR_EXCESS = 0.5;
-const CLEAR = 1.2;
 /** Less for a plain line, which an r or t is as well, but for a little more. */
 const MOST_BESIDE_LINE = 0.1;
 const PLAIN_LINES = 'Il';
-/** The letter asked for wins against a better match as long as that is not better by this factor and this much. */
-const BENEFIT = 1.35;
+/** How high such a line has to be at least, for else any tick would be one. That it is upright `compare` sees to. */
+const LOWEST_LINE = 40;
+/** The letter asked for wins against a better match that is not better than by this much. */
 const HEAD_START = 0.015;
 /** When going over a line again becomes scribbling, in lengths of the shape. */
 const MOST_INK = 2.6;
 /** How often a line may go round before it is a spiral. Only an O may be painted round and round. */
 const MOST_TURNS = 1.6;
 const ROUND = 'Oo';
-const SHARP = 1.2;
 /** Nothing speaks against a letter as long as this much of the drawing does not belong to it. */
 const STRAY = 0.15;
 
@@ -58,6 +55,9 @@ const HOPELESS = 0.12;
 const SPECK = 7;
 /** No letter is as small as this. */
 const SMALLEST = 18;
+/** A line no larger than that and this far away from all others was made by the ball of the hand. */
+const LARGEST_SMEAR = 18;
+const APART = 12;
 
 const DOTTED = 'ij';
 /** Letters that become an i or j by a dot. */
@@ -82,29 +82,33 @@ const templates = new Map(FORMS.map((form): [string, Template[]] => [
   [shapeOf(form).strokes.map(({ points }) => points), ...alternativesOf(form)].map((strokes) => ({ form, cloud: cloudOf(strokes) })),
 ]));
 
+/** Letters that are wrong in the mirror. The others are the same there, or nearly so. */
+const ONE_SIDED = 'BCDEFGJKLNPQRSZabcdefghjkpqrsyz';
+const inMirror = (form: string): string => `${form} in the mirror`;
+for (const form of ONE_SIDED) {
+  templates.set(inMirror(form), templates.get(form)!.map(({ cloud }) => ({ form: inMirror(form), cloud: mirrored(cloud) })));
+}
+
 const isSmall = (form: string): boolean => form === form.toLowerCase();
 const otherCaseOf = (form: string): string => (isSmall(form) ? form.toUpperCase() : form.toLowerCase());
 
-/** Capital and small letter have the same shape and only differ in size, or in where they stand or something begins. */
+/** Capital and small letter have the same shape and only differ in size, in where they stand or in the width of the foot. */
 const SAME_BUT_SIZE = 'cosuvwxz';
 const SAME_BUT_PLACE = 'py';
-const SAME_BUT_ARMS = 'k';
-// Drawn exactly, they are 50 and 70 high, have their middle at -13 and -35, and the arms begin at 0.36 of the height
-// and at the top. Between these limits both are right.
+const SAME_BUT_FOOT = 'l';
+// Drawn exactly, they are 50 and 70 high, have their middle at -13 and -35, and the foot is 0.29 and 0.53 as wide as
+// the letter is high. Between these limits both are right.
 const SMALL_UP_TO = 68;
 const CAPITAL_FROM = 50.5;
 const SMALL_BELOW = -30;
 const CAPITAL_ABOVE = -18;
-const SMALL_ARMS_BELOW = 0.08;
-const CAPITAL_ARMS_ABOVE = 0.3;
-/** The share of the width on the right where the arms of a k end. */
-const ARMS = 0.35;
-/** Without its bars the I is the l without its foot; with it, that is a narrow L. */
-const SAME_FOR_ALL = ['Il', 'Ll'];
+const SMALL_FOOT_UP_TO = 0.48;
+const CAPITAL_FOOT_FROM = 0.34;
 
 function lookAlike(a: string, b: string): boolean {
-  if (a === b || SAME_FOR_ALL.some((pair) => pair.includes(a) && pair.includes(b))) return true;
-  return a.toLowerCase() === b.toLowerCase() && (SAME_BUT_SIZE + SAME_BUT_PLACE + SAME_BUT_ARMS).includes(a.toLowerCase());
+  // Without its bars the I is the l without its foot.
+  if (a === b || (PLAIN_LINES.includes(a) && PLAIN_LINES.includes(b))) return true;
+  return a.toLowerCase() === b.toLowerCase() && (SAME_BUT_SIZE + SAME_BUT_PLACE + SAME_BUT_FOOT).includes(a.toLowerCase());
 }
 
 interface Box {
@@ -125,29 +129,45 @@ function boxOf(points: readonly Point[]): Box {
   return box;
 }
 
+const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 const extentOf = ({ left, right, top, bottom }: Box): number => Math.max(right - left, bottom - top);
 const isLine = (stroke: readonly Point[]): boolean => extentOf(boxOf(stroke)) >= SPECK;
 
 /** How often `line` goes round in one direction, in a letter of this `size`. */
 function turnsOf(line: readonly Point[], size: number): number {
-  // Coarse, so that trembling does not count, nor do corners and going back on the same line.
+  // Coarse, so that trembling does not count.
   const directions = directionsAt(evenly(line, Math.ceil((8 * lengthOf(line)) / size)));
   const angles = directions.slice(1).map(({ x, y }, i) => Math.atan2(directions[i]!.x * y - directions[i]!.y * x, directions[i]!.x * x + directions[i]!.y * y));
-  return Math.abs(angles.reduce((sum, angle) => sum + (Math.abs(angle) < SHARP ? angle : 0), 0)) / (2 * Math.PI);
+  return Math.abs(angles.reduce((sum, angle) => sum + angle, 0)) / (2 * Math.PI);
 }
 
 /** A mark above everything else that can be the dot of an i, be it a touch, a ring or a dash. */
-function dotOf(strokes: Strokes): { stroke: readonly Point[]; isApart: boolean } | undefined {
+function dotOf(strokes: Strokes, lines: Strokes): { stroke: readonly Point[]; isApart: boolean } | undefined {
   for (const stroke of strokes) {
-    const rest = strokes.filter((one) => one !== stroke && isLine(one));
+    const rest = lines.filter((line) => line !== stroke);
     if (stroke.length === 0 || rest.length === 0) continue;
     const [dot, body] = [boxOf(stroke), boxOf(rest.flat())];
     const height = body.bottom - body.top;
     const [x, y] = [(dot.left + dot.right) / 2, (dot.top + dot.bottom) / 2];
-    const isAbove = y < body.top && dot.bottom < body.top + 0.15 * height && x > body.left - 0.4 * height && x < body.right + 0.4 * height;
-    if (isAbove && extentOf(dot) < 0.4 * height) return { stroke, isApart: extentOf(dot) < 0.25 * height && dot.bottom < body.top - 0.04 * height };
+    const isAbove = y < body.top && x > body.left - 0.4 * height && x < body.right + 0.4 * height;
+    if (isAbove && extentOf(dot) < 0.4 * height) return { stroke, isApart: extentOf(dot) < 0.25 * height };
   }
   return undefined;
+}
+
+const isNear = (a: readonly Point[], b: readonly Point[]): boolean => {
+  // In steps, for the points of a quick finger lie far apart.
+  const [from, to] = [a, b].map((line) => evenly(line, Math.ceil(lengthOf(line) / 4))) as [Point[], Point[]];
+  return from.some((point) => to.some((other) => distance(point, other) <= APART));
+};
+
+/** `lines` without what the ball of the hand has left beside them. */
+function withoutSmears(lines: Strokes): Strokes {
+  return lines.filter((line) => {
+    if (extentOf(boxOf(line)) >= LARGEST_SMEAR) return true;
+    const others = lines.filter((other) => other !== line);
+    return !others.some((other) => extentOf(boxOf(other)) >= LARGEST_SMEAR) || others.some((other) => isNear(line, other));
+  });
 }
 
 /** A drawing that can be asked about several letters. */
@@ -162,18 +182,19 @@ class Drawing {
   private readonly matches = new Map<Template, Match>();
 
   constructor(strokes: Strokes) {
-    this.lines = strokes.filter(isLine);
+    this.lines = withoutSmears(strokes.filter(isLine));
     this.box = boxOf(this.lines.flat());
     this.isSpiral = this.lines.some((line) => turnsOf(line, extentOf(this.box)) > MOST_TURNS);
     if (this.lines.length === 0 || extentOf(this.box) < SMALLEST) return;
     this.whole = cloudOf(this.lines);
-    this.dot = dotOf(strokes);
+    this.dot = dotOf(strokes, this.lines);
     if (this.dot) this.undotted = cloudOf(this.lines.filter((line) => line !== this.dot!.stroke));
   }
 
   /** How well `form` matches in the best of its ways of writing; undefined if it does not by far. */
   match(form: string, hopeless?: number): Match | undefined {
-    const ink = DOTTED.includes(form) ? this.undotted : this.whole;
+    // The first letter, for `form` may be one in the mirror.
+    const ink = DOTTED.includes(form[0]!) ? this.undotted : this.whole;
     if (!ink) return undefined;
     let best: Match | undefined;
     for (const template of templates.get(form)!) {
@@ -187,35 +208,33 @@ class Drawing {
   /** Whether it could be `form`, with no look at other letters. */
   resembles(form: string): boolean {
     const match = this.match(form, HOPELESS + MOST_COST);
-    if (!match || match.cost > MOST_COST || match.gap > MOST_GAP || match.excess > (PLAIN_LINES.includes(form) ? MOST_BESIDE_LINE : MOST_CLEAR_EXCESS)) return false;
+    if (!match || match.cost > MOST_COST || match.gap > MOST_GAP || match.excess > (PLAIN_LINES.includes(form) ? MOST_BESIDE_LINE : MOST_EXCESS)) return false;
     if (this.isScribbled(form) || (this.isRing && RING_AND_STEM.includes(form))) return false;
+    if (PLAIN_LINES.includes(form) && this.height < LOWEST_LINE) return false;
     return !(WOULD_BE_DOTTED.includes(form) && this.dot?.isApart);
   }
 
   /** Whether it is `form` rather than any other letter, but perhaps in the wrong size. */
   isRather(form: string): boolean {
     if (!this.resembles(form)) return false;
-    const { cost: own, excess } = this.match(form)!;
-    const better = excess > MOST_EXCESS ? own * CLEAR : (own - HEAD_START) / BENEFIT;
-    if (better <= 0) return true;
+    const own = this.match(form)!.cost;
+    // No head start against the mirror, for then it is certain which of the two it is.
+    if (ONE_SIDED.includes(form) && (this.match(inMirror(form), HOPELESS + 3 * own)?.cost ?? Infinity) < own) return false;
+    const better = own - HEAD_START;
     return FORMS.every((rival) => {
-      if (lookAlike(form, rival) || (DOTTED.includes(rival) && !DOTTED.includes(form))) return true;
-      // The body of the i is a plain line, as they are.
-      if (form === 'i' && 'Il'.includes(rival)) return true;
+      // The body of an i is a plain line, and with a foot an l.
+      if (lookAlike(form, rival) || (form === 'i' && PLAIN_LINES.includes(rival))) return true;
       return (this.match(rival, HOPELESS + 3 * better)?.cost ?? Infinity) >= better;
     });
   }
 
   /** Whether the size or the place on the writing lines is that of `form`, for those that differ in nothing else. */
   hasSizeOf(form: string): boolean {
-    const { box: { left, right, top }, height } = this;
+    const { box: { left, right }, height } = this;
     const letter = form.toLowerCase();
     if (SAME_BUT_SIZE.includes(letter)) return isSmall(form) ? height < SMALL_UP_TO : height > CAPITAL_FROM;
     if (SAME_BUT_PLACE.includes(letter)) return isSmall(form) ? this.middle > SMALL_BELOW : this.middle < CAPITAL_ABOVE;
-    if (SAME_BUT_ARMS.includes(letter)) {
-      const arms = boxOf(this.lines.flat().filter(({ x }) => x > right - ARMS * (right - left)));
-      return isSmall(form) ? arms.top - top > SMALL_ARMS_BELOW * height : arms.top - top < CAPITAL_ARMS_ABOVE * height;
-    }
+    if (SAME_BUT_FOOT.includes(letter)) return isSmall(form) ? right - left < SMALL_FOOT_UP_TO * height : right - left > CAPITAL_FOOT_FROM * height;
     return true;
   }
 
@@ -223,7 +242,7 @@ class Drawing {
   isOnTheWayTo(form: string): boolean {
     if (!this.whole) return true;
     const match = this.match(form) ?? (DOTTED.includes(form) ? compare(this.whole, templates.get(form)![0]!.cloud) : undefined);
-    return !!match && match.extra < STRAY && match.excess < MOST_EXCESS && !this.isScribbled(form);
+    return !!match && match.extra < STRAY;
   }
 
   private isScribbled(form: string): boolean {
@@ -254,6 +273,7 @@ class Drawing {
  * child has lifted the finger for a moment; only `fits` is final.
  */
 export function checkLetter(strokes: Strokes, form: string): Verdict {
+  shapeOf(form); // It complains about anything else.
   const drawing = new Drawing(strokes);
   if (drawing.isRather(form) && drawing.hasSizeOf(form)) return 'fits';
   const other = otherCaseOf(form);
@@ -266,6 +286,8 @@ const LARGER = 1.04;
 const HIGHER = 8;
 /** Two letters are nine strokes at most, and some more for lifting the finger in between. */
 const MOST_IN_TURNS = 14;
+/** In how many places it is tried to divide the strokes: between the letters and beside smears, but not everywhere in a scrawl. */
+const MOST_CUTS = 4;
 
 /**
  * Whether `strokes` are both forms of `letter`, in any order and place side by
@@ -274,6 +296,7 @@ const MOST_IN_TURNS = 14;
  */
 export function checkPair(strokes: Strokes, letter: string): PairVerdict {
   const [upper, lower] = [letter.toUpperCase(), letter.toLowerCase()];
+  shapeOf(upper);
   const middleOf = (stroke: readonly Point[]): number => {
     const { left, right } = boxOf(stroke);
     return (left + right) / 2;
@@ -286,22 +309,25 @@ export function checkPair(strokes: Strokes, letter: string): PairVerdict {
     if (!drawings.has(key)) drawings.set(key, new Drawing(part));
     return drawings.get(key)!;
   };
-  // With more strokes than that a child is not writing in turns but scrawling, and it would take too long.
-  for (const order of inTime.length > MOST_IN_TURNS ? [inPlace] : [inPlace, inTime]) {
-    for (let cut = 1; cut < order.length; cut++) {
-      const parts = [drawingOf(order.slice(0, cut)), drawingOf(order.slice(cut))] as const;
-      for (const [capital, small] of [parts, [parts[1], parts[0]] as const]) {
-        if (!capital.resembles(upper) || !small.resembles(lower)) continue;
-        if (SAME_BUT_SIZE.includes(lower) && capital.height < LARGER * small.height) continue;
-        if (SAME_BUT_PLACE.includes(lower) && capital.middle > small.middle - HIGHER) continue;
-        if (SAME_BUT_ARMS.includes(lower) && !(capital.hasSizeOf(upper) && small.hasSizeOf(lower))) continue;
-        if (capital.isRather(upper) && small.isRather(lower)) return { verdict: 'fits', found: ['upper', 'lower'] };
-      }
+  const divided = (order: Strokes, cut: number): [Strokes, Strokes] => [order.slice(0, cut), order.slice(cut)];
+  const spaceBetween = ([a, b]: [Strokes, Strokes]): number => boxOf(b.flat()).left - boxOf(a.flat()).right;
+  // The widest spaces first.
+  const cuts = inPlace.slice(1).map((_, i) => divided(inPlace, i + 1)).sort((a, b) => spaceBetween(b) - spaceBetween(a)).slice(0, MOST_CUTS);
+  // With more strokes than that a child is not writing in turns.
+  if (inTime.length <= MOST_IN_TURNS) cuts.push(...inTime.slice(1).map((_, i) => divided(inTime, i + 1)));
+  for (const [a, b] of cuts) {
+    const parts = [drawingOf(a), drawingOf(b)] as const;
+    for (const [capital, small] of [parts, [parts[1], parts[0]] as const]) {
+      if (!capital.resembles(upper) || !small.resembles(lower)) continue;
+      if (SAME_BUT_SIZE.includes(lower) && capital.height < LARGER * small.height) continue;
+      if (SAME_BUT_PLACE.includes(lower) && capital.middle > small.middle - HIGHER) continue;
+      if (SAME_BUT_FOOT.includes(lower) && !(capital.hasSizeOf(upper) && small.hasSizeOf(lower))) continue;
+      if (capital.isRather(upper) && small.isRather(lower)) return { verdict: 'fits', found: ['upper', 'lower'] };
     }
   }
   const whole = drawingOf(inTime);
   // One of them alone, or beside something that is not the other one yet.
-  const parts = [whole, ...inPlace.slice(1).flatMap((_, i) => [drawingOf(inPlace.slice(0, i + 1)), drawingOf(inPlace.slice(i + 1))])];
+  const parts = [whole, ...cuts.flat().map(drawingOf)];
   for (const part of parts) {
     for (const [form, name] of [[upper, 'upper'], [lower, 'lower']] as const) {
       if (part.isRather(form) && part.hasSizeOf(form)) return { verdict: 'unfinished', found: [name] };
@@ -346,8 +372,6 @@ function steps(strokes: Strokes): Step[] {
   });
 }
 
-const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
-
 /** Whether `step` runs along one of `others`. */
 const follows = ({ point, direction }: Step, others: Step[]): boolean => others.some((other) =>
   distance(point, other.point) <= NEAR && Math.abs(direction!.x * other.direction!.x + direction!.y * other.direction!.y) >= ALONG);
@@ -371,6 +395,7 @@ function shifted(ink: Step[], path: Step[]): Step[] {
  */
 export function checkTraced(strokes: Strokes, dashed: Strokes): Exclude<Verdict, 'otherCase'> {
   const path = steps(dashed);
+  if (path.length === 0) throw new Error('No dashed lines to compare with');
   const written = steps(strokes);
   if (written.length === 0) return 'unfinished';
   const ink = shifted(written, path);

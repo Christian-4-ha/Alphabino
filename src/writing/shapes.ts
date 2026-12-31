@@ -132,22 +132,7 @@ export function shapeOf(form: string): LetterShape {
   return shape;
 }
 
-/** How high the round part is where it is written small beside a long stem. */
-const SMALL_BELLY = 0.72;
-
-/** `strokes` of a letter with a long stem, the round part smaller and the stem longer instead. */
-function withSmallBelly(form: string, strokes: Point[][]): Point[][] {
-  const [top, base] = [-49, -1];
-  const cut = (top - base) * SMALL_BELLY;
-  const up = (y: number): number => (y > top ? base + (y - base) * SMALL_BELLY : base + cut + ((y - top) * (-76.5 - base - cut)) / (-76.5 - top));
-  const down = (y: number): number => (y < base ? top + (y - top) * SMALL_BELLY : top - cut + ((y - base) * (22 - top + cut)) / (22 - base));
-  const move = 'gpq'.includes(form) ? down : up;
-  return strokes.map((points) => points.map(({ x, y }) => ({ x, y: move(y) })));
-}
-
 /** Other ways of writing `form` that are right as well, as points along their strokes. */
 export function alternativesOf(form: string): Point[][][] {
-  const others = (ALTERNATIVES[form] ?? []).map((paths) => paths.map(pointsOf));
-  if (!'bdghpq'.includes(form)) return others;
-  return [...others, withSmallBelly(form, shapeOf(form).strokes.map(({ points }) => [...points]))];
+  return (ALTERNATIVES[form] ?? []).map((paths) => paths.map(pointsOf));
 }

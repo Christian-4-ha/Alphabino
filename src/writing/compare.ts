@@ -48,13 +48,10 @@ const FAR = 0.13;
 
 /** How strongly the drawing keeps the proportions it has, against being pulled into those of the shape. */
 const STIFFNESS = 0.12;
-/** The farthest that width and height are stretched differently at the beginning. */
-const MOST_STRETCH = 1.8;
 /** What counts as the width of a straight line, in heights, and the other way round. */
 const THINNEST = 0.25;
-/** Being stretched or tilted by this much is free, more adds to the cost. */
+/** Being stretched by this much is free, more adds to the cost. */
 const FREE_STRAIN = 0.2;
-const FREE_TILT = 0.3;
 const STRAIN_COST = 0.5;
 
 export function lengthOf(line: readonly Point[]): number {
@@ -112,6 +109,12 @@ export function cloudOf(lines: readonly (readonly Point[])[]): Cloud {
   };
 }
 
+/** `cloud` with left and right exchanged. */
+export function mirrored(cloud: Cloud): Cloud {
+  const { x, u, middle } = cloud;
+  return { ...cloud, x: x.map((value) => -value), u: u.map((value) => -value), middle: { x: -middle.x, y: middle.y } };
+}
+
 /** Every point's nearest one on the other side, and the square of the distance. */
 interface Nearest {
   to: Int32Array;
@@ -138,12 +141,8 @@ export function compare(drawing: Cloud, shape: Cloud, hopeless = Infinity): Matc
   const reach2 = (REACH * size) ** 2;
 
   // The drawing becomes (a b, c d) times its points, plus (e, f); both are measured from their middles.
-  let stretchX = Math.max(shape.width, THINNEST * size) / Math.max(drawing.width, THINNEST * own);
-  let stretchY = Math.max(shape.height, THINNEST * size) / Math.max(drawing.height, THINNEST * own);
-  const mean = Math.sqrt(stretchX * stretchY);
-  const uneven = Math.sqrt(Math.min(MOST_STRETCH, Math.max(1 / MOST_STRETCH, stretchX / stretchY)));
-  stretchX = mean * uneven;
-  stretchY = mean / uneven;
+  const stretchX = Math.max(shape.width, THINNEST * size) / Math.max(drawing.width, THINNEST * own);
+  const stretchY = Math.max(shape.height, THINNEST * size) / Math.max(drawing.height, THINNEST * own);
   let [a, b, c, d, e, f] = [stretchX, 0, 0, stretchY, 0, 0];
 
   const [px, py, pu, pv] = [new Float64Array(n), new Float64Array(n), new Float64Array(n), new Float64Array(n)];
@@ -248,13 +247,12 @@ export function compare(drawing: Cloud, shape: Cloud, hopeless = Infinity): Matc
     return (most * shape.length) / cloud.count / size;
   };
 
-  // How different the stretching is in two directions, and how far it turned: from the parts that turn and mirror.
+  // How different the stretching is in two directions: from the parts that turn and mirror.
   const strain = Math.hypot(a - d, b + c) / Math.hypot(a + d, b - c);
-  const tilt = Math.abs(Math.atan2(c - b, a + d));
   const missing = share(forShape.distance);
   const extra = share(forDrawing.distance);
   return {
-    cost: (missing + extra) / 2 + STRAIN_COST * Math.max(0, strain + Math.max(0, tilt - FREE_TILT) - FREE_STRAIN),
+    cost: (missing + extra) / 2 + STRAIN_COST * Math.max(0, strain - FREE_STRAIN),
     missing,
     extra,
     gap: longest(forShape.distance, shape),
