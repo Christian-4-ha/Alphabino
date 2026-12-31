@@ -2,12 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getContent } from '../content';
 import type { Letter } from '../content';
 import type { Progress } from '../learning/progress';
+import { resultsOf } from '../learning/statistics';
 import { learnt } from '../learning/ways';
 import type { Answer } from '../learning/ways';
 import { openDatabase } from './db';
 import { clearDatabase, putProgress } from './db.testkit';
 import { deleteProfile, saveProfile } from './profiles';
-import { answerSaver, changeWays, deleteProgress, loadStatistics, loadWays } from './progress';
+import { answerSaver, changeWays, deleteProgress, loadWays } from './progress';
 
 const { letters, introOrder: order } = getContent('de');
 const course = { order, active: letters };
@@ -180,7 +181,9 @@ describe('the statistics', () => {
     const days = ['2026-12-30', '2026-12-30', '2026-12-30', '2026-12-31', '2026-12-31'];
     await save('mia', answer('upper', 'M', false, '2026-12-29'), ...days.map((day) => answer('upper', 'M', true, day)), answer('lower', 'A', false));
     const none = { right: 0, wrong: 0, isKnown: false };
-    expect(await loadStatistics('mia', letterMode, ['A', 'M'])).toEqual({
+    const { upper, lower, both } = await loadWays('mia', letterMode);
+    const seen = (progress?: Progress) => resultsOf(progress?.statistics, ['A', 'M']);
+    expect({ upper: seen(upper), lower: seen(lower), both: seen(both) }).toEqual({
       upper: [{ letter: 'A', ...none }, { letter: 'M', right: 5, wrong: 1, isKnown: true }],
       lower: [{ letter: 'A', ...none, wrong: 1 }, { letter: 'M', ...none }],
       both: [{ letter: 'A', ...none }, { letter: 'M', ...none }],

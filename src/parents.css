@@ -363,24 +363,12 @@
   outline-offset: 3px;
 }
 
-.case-modes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-s);
-}
-
 .case-mode {
   display: grid;
   justify-items: center;
   padding: 0.5rem 0.2rem;
   border: 2px solid color-mix(in srgb, var(--ink-soft) 70%, transparent);
   border-radius: var(--radius-s);
-}
-
-.case-mode__example {
-  font-size: 1.9rem;
-  font-weight: 700;
-  line-height: 1.25;
 }
 
 .case-mode:has(:checked) {
@@ -431,97 +419,237 @@
   visibility: visible;
 }
 
-/* ---- Progress of the letters ---- */
+/* ---- Statistics ---- */
 
-.progress {
+.statistics,
+.statistics__body {
   display: grid;
-  gap: var(--space-m);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
 }
 
-.stage-group {
+.way-tabs {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-s);
 }
 
-.stage-group__name {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.way-tab {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: max(48px, 2.6rem);
+  border: 2px solid color-mix(in srgb, var(--ink-soft) 70%, transparent);
+  border-radius: var(--radius-s);
+  line-height: 1.15;
 }
 
-.stage-group__name .icon {
-  width: 1.35rem;
-  height: 1.35rem;
+.way-tab b {
+  margin-right: 0.3rem;
+  font-size: 1.25rem;
+}
+
+.way-tab input {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.way-tab:has(:checked) {
+  border-color: var(--action);
+  background: var(--action);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.way-tab:has(:focus-visible) {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.statistics__empty {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.statistics__empty .icon {
   color: var(--action);
 }
 
-.stage-tiles {
+.bar-legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0.2rem 1.2rem;
   list-style: none;
 }
 
-.stage-tile {
-  position: relative;
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 0.15rem;
-  min-width: 3.6rem;
-  padding: 0.25rem 0.4rem 0.4rem;
-  border: 2px solid transparent;
-  border-radius: 0.7rem;
-  font-size: 1.3rem;
-  font-weight: 700;
-  line-height: 1.2;
+.bar-legend li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
-.stage-tile--secure {
+.bar-legend .answers__right,
+.bar-legend .answers__wrong {
+  flex: none;
+  width: 1.8rem;
+}
+
+.statistics .bar-legend .icon,
+.bar-row .icon {
+  width: 1.15rem;
+  height: 1.15rem;
+}
+
+/* Yellow alone would hardly show on paper. */
+.statistics .icon [fill='currentColor'] {
+  fill: var(--sun);
+  stroke-width: 2;
+}
+
+/* The alphabet runs down the first column, then down the second. All bars have the same scale. */
+.bars {
+  display: grid;
+  grid-template: repeat(var(--rows), auto) / repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  column-gap: clamp(0.4rem, 2vw, 1.6rem);
+  list-style: none;
+  --letter: 2.5rem;
+}
+
+.bars--both {
+  --letter: 3.9rem;
+}
+
+/* With a star, but switched off. */
+.bars:has(.icon + .icon) {
+  --more: 1.1rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: calc(var(--letter) + var(--more, 0rem)) calc(var(--right-digits) * 0.62rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 0.2rem;
+  border-radius: 0.6rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.bar-row:active,
+.bar-row[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--sun) 40%, var(--paper));
+}
+
+.bar-row__letter {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 1.2rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Beside the solid part of the bar, which starts here. */
+.bar-row__right {
+  text-align: right;
+}
+
+.bar-row__none {
+  text-align: right;
+  color: var(--ink-soft);
+}
+
+.answers {
+  position: relative;
+  --room: calc(100% - var(--wrong-digits) * 0.62rem - 0.4rem);
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* A single answer among hundreds stays visible. */
+.answers__right,
+.answers__wrong {
+  width: calc(var(--room) * var(--share));
+  min-width: 5px;
+  height: 1.1rem;
+  forced-color-adjust: none;
+}
+
+.answers__right {
   background: var(--action);
+}
+
+.answers__right + .answers__wrong {
+  margin-left: 2px;
+}
+
+/* Striped, so that it differs from the solid part without any colour. */
+.answers__wrong {
+  border-radius: 0 4px 4px 0;
+  background: repeating-linear-gradient(135deg, var(--berry) 0 3px, #f6d5d3 3px 6px);
+  box-shadow: inset 0 0 0 1.5px var(--berry);
+}
+
+.answers__right:not(:has(+ .answers__wrong)) {
+  border-radius: 0 4px 4px 0;
+}
+
+/* Torn in the middle: it should be longer. */
+.is-cut::after {
+  content: '';
+  position: absolute;
+  top: -0.2rem;
+  bottom: -0.2rem;
+  left: 0.6rem;
+  width: 4px;
+  background: var(--paper);
+  transform: skewX(-20deg);
+}
+
+.bar-row:active .is-cut::after,
+.bar-row[aria-pressed='true'] .is-cut::after {
+  background: color-mix(in srgb, var(--sun) 40%, var(--paper));
+}
+
+.answers__number {
+  margin-left: 0.4rem;
+}
+
+/* Stays in view while one taps through the letters. */
+.bar-detail {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: var(--radius-s);
+  background: var(--ink);
   color: var(--paper);
 }
 
-.stage-tile--practising {
-  background: var(--sun);
+.bar-detail b {
+  font-size: 1.15rem;
 }
 
-.stage-tile--waiting {
-  min-width: 2.4rem;
-  padding: 0.1rem 0.3rem;
-  border: 2px dashed color-mix(in srgb, var(--ink-soft) 60%, transparent);
-  color: var(--ink-soft);
-  font-size: 1.1rem;
-  font-weight: 400;
-}
-
-.stage-tile__letter,
-.stage-legend {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.stage-tile__letter .icon,
-.stage-legend .icon {
-  width: 1.1rem;
-  height: 1.1rem;
-}
-
-.dots {
-  display: flex;
-  gap: 3px;
-}
-
-.dots span {
-  width: 7px;
-  height: 7px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-}
-
-.dots .is-reached {
-  background: currentColor;
+.bar-detail:empty {
+  position: absolute;
+  padding: 0;
 }
 
 /* ---- Buttons that open a file, and boxes to tick ---- */

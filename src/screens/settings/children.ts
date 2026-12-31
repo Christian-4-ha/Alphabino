@@ -1,3 +1,4 @@
+import { choiceOf } from '../../learning/case-mode';
 import { changeProfile, listProfiles, saveProfile } from '../../storage/profiles';
 import type { Profile } from '../../storage/profiles';
 import { avatarImage } from '../avatar';
@@ -6,15 +7,15 @@ import { button, el } from '../dom';
 import type { Screen } from '../frame';
 import { icon, iconButton } from '../icons';
 import { answerInTime, troubleMessage } from '../trouble';
-import { caseModes } from './case-modes';
+import { writingNames } from '../writing-names';
 import { childScreen } from './child';
 import { installHint } from './install-hint';
 import { settingsPage } from './page';
 import { entry } from './parts';
 
-function summaryOf({ active, caseMode }: Profile): string {
-  const letters = active.length === 1 ? '1 Buchstabe' : `${active.length} Buchstaben`;
-  return `${letters} · ${caseModes.find(({ mode }) => mode === caseMode)!.name}`;
+function summaryOf(child: Profile): string {
+  const letters = child.active.length === 1 ? '1 Buchstabe' : `${child.active.length} Buchstaben`;
+  return `${letters} · ${writingNames[choiceOf(child)]}`;
 }
 
 /** All children, and the way to a new one. */

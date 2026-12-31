@@ -1,9 +1,6 @@
-import type { Letter } from '../content';
 import { CASE_MODES } from '../learning/case-mode';
 import type { CaseMode } from '../learning/case-mode';
 import type { Progress } from '../learning/progress';
-import { resultsOf } from '../learning/statistics';
-import type { LetterResult } from '../learning/statistics';
 import { learnt } from '../learning/ways';
 import type { Answer, Course, Ways } from '../learning/ways';
 import { openDatabase } from './db';
@@ -109,14 +106,4 @@ export async function deleteProgress(profileId: string, modeId: string): Promise
     throw error;
   }
   await tx.done;
-}
-
-/** What there is to see about each of `letters`, for every way of writing. */
-export async function loadStatistics(profileId: string, exercise: Exercise, letters: Letter[]): Promise<Record<CaseMode, LetterResult[]>> {
-  const { upper, lower, both } = await loadWays(profileId, exercise);
-  return {
-    upper: resultsOf(upper?.statistics, letters),
-    lower: resultsOf(lower?.statistics, letters),
-    both: resultsOf(both?.statistics, letters),
-  };
 }

@@ -6,7 +6,7 @@ import { newestOf } from './ways';
 import type { Ways } from './ways';
 
 /** Stage from which a letter counts as secure, so asking it is a likely success. */
-export const SECURE_STAGE = 4;
+const SECURE_STAGE = 4;
 /** So many other letters come between two tasks with the same one, if there are enough. */
 const LETTERS_BETWEEN = 3;
 /** How much less often a known letter comes up than another one that is as sure. */

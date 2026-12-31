@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Progress } from '../learning/progress';
-import { dayOf } from '../learning/statistics';
+import { dayOf, resultsOf } from '../learning/statistics';
 import type { Answer } from '../learning/ways';
 import { backupFileName, countStored, exportBackup, importBackup, restoreBackup } from './backup';
 import { readBackup } from './backup-format';
@@ -10,7 +10,7 @@ import { changeWithMedia, getMediaUrl, getRecording, saveRecording } from './med
 import { listOwnPictures, saveOwnPicture } from './pictures';
 import { listProfiles, saveProfile } from './profiles';
 import type { Profile } from './profiles';
-import { answerSaver, loadStatistics, loadWays } from './progress';
+import { answerSaver, loadWays } from './progress';
 import { getSettings, saveSettings } from './settings';
 
 const child = (id: string, change: Partial<Profile> = {}): Profile => ({
@@ -228,14 +228,13 @@ describe('ways of writing and statistics', () => {
 
   it('come back completely', async () => {
     await play();
-    const [before, statistics] = [await contentOfDatabase(), await loadStatistics('z', letterMode, ['M'])];
+    const before = await contentOfDatabase();
     const file = await exported();
     expect((await parse(file)).progress.map((p: Json) => p.modeId)).toEqual(['letters', 'letters:lower', 'letters:upper', 'write:free:both', 'writing']);
     await clearDatabase();
     await importBackup(file);
     expect(await contentOfDatabase()).toEqual(before);
-    expect(await loadStatistics('z', letterMode, ['M'])).toEqual(statistics);
-    expect(statistics.upper).toEqual([{ letter: 'M', right: 5, wrong: 0, isKnown: true }]);
+    expect(resultsOf((await loadWays('z', letterMode)).upper?.statistics, ['M'])).toEqual([{ letter: 'M', right: 5, wrong: 0, isKnown: true }]);
     expect((await listProfiles())[1]).toMatchObject({ caseMode: 'lower', isMixed: true });
   });
 

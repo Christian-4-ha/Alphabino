@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
-  addNotch, child, createFirstChild, enterResult, exercise, expectFits, expectTapSize, factors, openSettings, sizes, store,
+  addNotch, child, createFirstChild, enterResult, exercise, expectFits, expectTapSize, factors, openMode, openSettings, sizes, store,
 } from './helpers';
 import {
   blockStorage, button, dialog, expectReadable, failWrites, profiles, read, row, start, targets,
@@ -200,36 +200,25 @@ test.describe('letters of a child', () => {
   async function play(page: Page): Promise<void> {
     await button(page, 'Fertig').tap();
     await button(page, 'Willi').tap();
-    await button(page, 'Buchstaben lernen').tap();
+    await openMode(page);
   }
 
-  test('the way of writing takes effect', async ({ page }) => {
-    await openWilli(page, { active: ['G'] });
-    const modes = page.getByRole('group', { name: 'Schreibweise' });
-    await expect(modes.getByRole('radio', { name: 'Beides' })).toBeChecked();
-    await expect(modes.getByRole('radio')).toHaveCount(3);
-    for (const [name, display] of [['Groß', 'G'], ['Klein', 'g'], ['Beides', 'G g']]) {
-      await modes.getByRole('radio', { name }).check();
-      await play(page);
-      await expect(letterCard(page)).toHaveAccessibleName(`Buchstabe ${display}`);
+  test('the way of writing is chosen in the game, and the list of the children shows the last choice', async ({ page }) => {
+    await start(page, [child('Willi', { active: ['G'], caseMode: 'mixed' })]);
+    // What version 1.0 called mixed.
+    await expect(row(page, 'Willi')).toContainText('Beides');
+    await row(page, 'Willi').tap();
+    await expect(page.getByRole('radio', { name: 'Gemischt' })).toHaveCount(0);
+    for (const name of ['Klein', 'Gemischt']) {
+      await button(page, 'Fertig').tap();
+      await button(page, 'Willi').tap();
+      await button(page, 'Buchstaben lernen').tap();
+      await button(page, name).tap();
+      await expect(letterCard(page)).toBeVisible();
       await button(page, 'Zum Menü').tap();
       await openSettings(page);
-      await row(page, 'Willi').tap();
-      await expect(modes.getByRole('radio', { name })).toBeChecked();
+      await expect(row(page, 'Willi')).toContainText(name);
     }
-  });
-
-  test('the way of writing chosen in the game is shown, and an old mixed one as both', async ({ page }) => {
-    await openWilli(page, { active: ['G'], caseMode: 'mixed' });
-    const modes = page.getByRole('group', { name: 'Schreibweise' });
-    await expect(modes.getByRole('radio', { name: 'Beides' })).toBeChecked();
-    await play(page);
-    await button(page, 'Großbuchstaben').tap();
-    await button(page, 'Zum Menü').tap();
-    await openSettings(page);
-    await expect(row(page, 'Willi')).toContainText('Klein');
-    await row(page, 'Willi').tap();
-    await expect(modes.getByRole('radio', { name: 'Klein' })).toBeChecked();
   });
 
   test('the active letters take effect', async ({ page }) => {
@@ -264,10 +253,10 @@ test.describe('letters of a child', () => {
     await openWilli(page, { active: ['A', 'B'] });
     await page.evaluate(() => {
       const tap = (name: string) => document.querySelector<HTMLInputElement>(`input[value="${name}"]`)!.click();
-      for (const name of ['C', 'D', 'upper', 'A', 'E', 'D']) tap(name);
+      for (const name of ['C', 'D', 'A', 'E', 'D']) tap(name);
     });
     await expect(page.getByText('3 von 26')).toBeVisible();
-    expect((await profiles(page))[0]).toMatchObject({ active: ['B', 'C', 'E'], caseMode: 'upper' });
+    expect((await profiles(page))[0]).toMatchObject({ active: ['B', 'C', 'E'] });
     for (const name of ['B', 'C', 'E']) await expect(letter(page, name)).toBeChecked();
     await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(3);
   });
@@ -305,7 +294,7 @@ test.describe('letters of a child', () => {
   });
 
   test('a failed change says so and goes back to what is stored', async ({ page }) => {
-    await openWilli(page, { active: ['A', 'B'], caseMode: 'lower' });
+    await openWilli(page, { active: ['A', 'B'] });
     await failWrites(page);
     await letter(page, 'A').tap();
     await expect(page.getByRole('alert').filter({ hasText: 'nicht geklappt' })).toBeVisible();
@@ -315,74 +304,6 @@ test.describe('letters of a child', () => {
     // Counts what is stored.
     await expect(page.getByText('1 von 26')).toBeVisible();
     await expect(letter(page, 'A')).not.toBeChecked();
-
-    await failWrites(page);
-    await page.getByRole('radio', { name: 'Groß' }).tap();
-    await expect(page.getByRole('alert').filter({ hasText: 'nicht geklappt' })).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Klein' })).toBeChecked();
-  });
-});
-
-test.describe('progress', () => {
-  const group = (page: Page, name: string) => page.getByRole('region', { name: 'Lernstand' }).getByRole('list', { name });
-
-  test('shows all letters by stage', async ({ page }) => {
-    await openWilli(page, {}, progress);
-    await expect(group(page, 'Sicher').getByRole('listitem')).toHaveText([/^A/, /^M/]);
-    await expect(group(page, 'Wird geübt').getByRole('listitem')).toHaveText([/^I/, /^L/, /^O/, /^S/]);
-    await expect(group(page, 'Noch nicht eingeführt').getByRole('listitem')).toHaveCount(20);
-    await expect(group(page, 'Wird geübt').getByRole('listitem').nth(1)).toContainText('Stufe 2 von 5');
-  });
-
-  test('marks letters that are switched off, and follows the switches', async ({ page }) => {
-    await openWilli(page, { active: ['A', 'L'] }, progress);
-    const tile = (name: string, at: number) => group(page, name).getByRole('listitem').nth(at);
-    await expect(tile('Sicher', 0)).not.toContainText('ausgeschaltet');
-    await expect(tile('Sicher', 1)).toContainText('ausgeschaltet');
-    await expect(tile('Sicher', 1).locator('svg')).toBeVisible();
-    await expect(tile('Noch nicht eingeführt', 0)).toContainText('ausgeschaltet');
-    await letter(page, 'M').tap();
-    await expect(tile('Sicher', 1)).not.toContainText('ausgeschaltet');
-    await button(page, 'Alle').tap();
-    await expect(page.getByRole('region', { name: 'Lernstand' }).getByText(/ausgeschaltet/)).toHaveCount(0);
-  });
-
-  test('belongs to one way of writing, and starts with what was there before', async ({ page }) => {
-    await start(page, [child('Willi')], progress);
-    await store(page, [{ store: 'progress', key: ['Willi', 'letters:upper'], value: { ...progress, states: { M: { stage: 5, lastSeen: 21 } } } }]);
-    await row(page, 'Willi').tap();
-    const card = page.getByRole('region', { name: 'Lernstand' });
-    await expect(card).toContainText('Schreibweise „Beides“');
-    await expect(group(page, 'Sicher').getByRole('listitem')).toHaveText([/^A/, /^M/]);
-    await page.getByRole('radio', { name: 'Groß' }).tap();
-    await expect(card).toContainText('Schreibweise „Groß“');
-    await expect(group(page, 'Sicher').getByRole('listitem')).toHaveText([/^M/]);
-    await page.getByRole('radio', { name: 'Klein' }).tap();
-    await expect(group(page, 'Sicher').getByRole('listitem')).toHaveText([/^A/, /^M/]);
-    await button(page, 'Lernstand zurücksetzen').tap();
-    await expect(dialog(page)).toHaveAccessibleDescription(/Groß, Klein und Beides.*Statistik/);
-    await button(page, 'Zurücksetzen').tap();
-    await expect(dialog(page)).toHaveCount(0);
-    expect(await read(page, 'progress')).toEqual([]);
-    await page.getByRole('radio', { name: 'Groß' }).tap();
-    await expect(group(page, 'Noch nicht eingeführt').getByRole('listitem')).toHaveCount(26);
-  });
-
-  test('is reset after a confirmation', async ({ page }) => {
-    await openWilli(page, {}, progress);
-    await button(page, 'Lernstand zurücksetzen').tap();
-    await expect(dialog(page)).toHaveAccessibleName('Lernstand von Willi zurücksetzen?');
-    await button(page, 'Abbrechen').tap();
-    await expect(group(page, 'Sicher').getByRole('listitem')).toHaveCount(2);
-    expect(await read(page, 'progress')).toHaveLength(1);
-
-    await button(page, 'Lernstand zurücksetzen').tap();
-    await button(page, 'Zurücksetzen').tap();
-    await expect(dialog(page)).toHaveCount(0);
-    await expect(group(page, 'Noch nicht eingeführt').getByRole('listitem')).toHaveCount(26);
-    await expect(button(page, 'Lernstand zurücksetzen')).toHaveCount(0);
-    expect(await read(page, 'progress')).toEqual([]);
-    expect(await profiles(page)).toHaveLength(1);
   });
 });
 
