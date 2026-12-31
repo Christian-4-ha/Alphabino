@@ -1,28 +1,15 @@
-import type { Content, Letter, Picture } from '../../content';
+import type { Letter, Picture } from '../../content';
 import type { CaseMode } from '../../learning/case-mode';
-import { pickTask } from '../../learning/picker';
-import { introOrder } from '../../learning/progress';
 import type { Day } from '../../learning/statistics';
 import { buildTask } from '../../learning/task';
 import type { LetterTask } from '../../learning/task';
-import { learnt, readyWays } from '../../learning/ways';
-import type { Answer, Course, Ways } from '../../learning/ways';
-import { isOwnPictureId } from '../../storage/ids';
+import type { Answer, Course } from '../../learning/ways';
 import type { Library } from '../../storage/library';
+import { createLesson } from '../lesson';
+import type { LessonSetup } from '../lesson';
 
-export interface GameSetup {
-  content: Content;
-  library: Library;
-  active: Letter[];
-  /** What the child has learnt. Empty if it plays for the first time. */
-  ways: Ways;
-  /** The ways of writing the next task may come in. Asked before every task. */
-  offered(): CaseMode[];
+export interface GameSetup extends LessonSetup {
   today(): Day;
-  /** Returns values in [0, 1). */
-  random: () => number;
-  /** True for a picture that cannot be shown. That may turn out late. */
-  isBroken(picture: Picture): boolean;
 }
 
 /** One child's tasks, one after the other. Knows the rules, but nothing of screen and sound. */
@@ -45,15 +32,10 @@ export interface Game {
   next(): void;
 }
 
-export function createGame({ content, library, active, ways: stored, offered, today, random, isBroken }: GameSetup): Game {
-  const withOwnPicture = content.letters.filter((l) => library.byLetter[l].some((p) => isOwnPictureId(p.id)));
-  const course: Course = { order: introOrder(content.introOrder, withOwnPicture), active };
-  let ways = readyWays(stored, course);
+export function createGame(setup: GameSetup): Game {
+  const { content, today, random } = setup;
+  const { course, pick, learn, picturesOf } = createLesson(setup);
 
-  function picturesOf(letter: Letter): Picture[] {
-    const good = library.byLetter[letter].filter((p) => !isBroken(p));
-    return good.length > 0 ? good : content.pictures.filter((p) => p.letter === letter).slice(0, 1);
-  }
   function taskFor(letter: Letter): LetterTask {
     const pictures = Object.fromEntries(content.letters.map((l) => [l, picturesOf(l)])) as Library['byLetter'];
     return buildTask(letter, pictures, content, random);
@@ -71,7 +53,7 @@ export function createGame({ content, library, active, ways: stored, offered, to
     solved = false;
   }
   function next(): void {
-    const choice = pickTask(ways, offered(), active, random);
+    const choice = pick();
     way = choice.way;
     begin(choice.letter);
   }
@@ -92,7 +74,7 @@ export function createGame({ content, library, active, ways: stored, offered, to
       }
       solved = true;
       const answer: Answer = { way: missedIn ?? seen, letter: task.letter, isRight: missedIn === undefined, day: today() };
-      ways = readyWays(learnt(ways, answer, course), course);
+      learn(answer);
       return answer;
     },
     get shown() { return shown; },

@@ -1,6 +1,6 @@
 import { el } from '../../screens/dom';
 import { createBoard } from './board';
-import { createImages } from './images';
+import { createImages } from '../images';
 
 /** Used where nothing can be measured. */
 const SQUARE = 1;

@@ -1,7 +1,7 @@
-import type { Picture } from '../../content';
-import { el } from '../../screens/dom';
-import { isOwnPictureId } from '../../storage/ids';
-import { getMediaUrl } from '../../storage/media';
+import type { Picture } from '../content';
+import { el } from '../screens/dom';
+import { isOwnPictureId } from '../storage/ids';
+import { getMediaUrl } from '../storage/media';
 import { patiently } from './patience';
 
 /** Playing without a picture is better than not playing. */

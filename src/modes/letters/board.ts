@@ -3,9 +3,8 @@ import { formsOf } from '../../learning/case-mode';
 import type { CaseMode, LetterForm } from '../../learning/case-mode';
 import type { LetterTask } from '../../learning/task';
 import { button, el } from '../../screens/dom';
-import { icon } from '../../screens/icons';
-import type { IconName } from '../../screens/icons';
-import type { Images } from './images';
+import type { Images } from '../images';
+import { sparks, tool, wiggleNode } from '../parts';
 import { drawLetter } from './letter-card';
 
 export interface BoardTaps {
@@ -38,28 +37,6 @@ export interface Board {
   showSolution(picture: Picture, hasMore: boolean): void;
   showAnother(picture: Picture): void;
 }
-
-const SPARKS = 14;
-/** As long as the animation in the style sheet. */
-const WIGGLE_MS = 400;
-
-/** Little blocks and dots that fly over the picture; see `.spark`. */
-function sparks(): HTMLElement {
-  return el('div', { className: 'sparks', ariaHidden: 'true' }, ...Array.from({ length: SPARKS }, (_, i) => {
-    const spark = el('span', { className: 'spark' });
-    spark.style.setProperty('--angle', `${(i * 360) / SPARKS}deg`);
-    return spark;
-  }));
-}
-
-function tool(className: string, name: IconName, label: string, onTap: () => void): HTMLButtonElement {
-  return button({ className: `tool ${className}`, label, onTap }, icon(name));
-}
-
-const wiggleNode = (node: HTMLElement | undefined): void => {
-  node?.classList.add('is-wiggling');
-  setTimeout(() => node?.classList.remove('is-wiggling'), WIGGLE_MS);
-};
 
 /** Without `hasSwitches` nobody can choose between capital and small letters. */
 export function createBoard(images: Images, taps: BoardTaps, hasSwitches = true): Board {

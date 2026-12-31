@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { Picture } from '../../content';
+import type { Picture } from '../content';
 import { createImages, loadAhead } from './images';
 
 const wal: Picture = { id: 'de:wal', letter: 'W', word: 'Wal', src: 'pictures/wal.svg' };

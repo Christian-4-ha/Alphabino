@@ -1,6 +1,6 @@
 import { drawing } from '../../screens/dom';
 import { LINES } from '../../writing/lines';
-import { patiently } from './patience';
+import { patiently } from '../patience';
 
 /*
  * The card is drawn in hundredths of the font size, the base line being at 0.
