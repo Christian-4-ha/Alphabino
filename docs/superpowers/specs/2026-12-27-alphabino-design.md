@@ -116,7 +116,8 @@ Eigene Bilder gelten seit 1.2 für ausgewählte Kinder oder für alle **[Du]**, 
 
 Je Kind und Buchstabe gibt es einen Lernstand von 0 (neu) bis 5 (sicher).
 - Richtig im ersten Versuch: +1. Sonst: −1. Er fällt nie unter 0.
-- **Start:** sechs Buchstaben. Sind mindestens vier davon auf Stufe 3 oder höher, kommt der nächste dazu.
+- Seit 1.2 gelten zehn statt sechs Buchstaben, mindestens drei andere zwischen zwei gleichen und ein Lernstand je Schreibweise: siehe Entwurf für Version 2, Abschnitte 2 bis 4.
+- **Start (bis 1.1):** sechs Buchstaben. Sind mindestens vier davon auf Stufe 3 oder höher, kommt der nächste dazu.
 - **Reihenfolge der Einführung:** M, A, L, O, S, I, danach häufige vor seltenen. Buchstaben mit eigenem Bild kommen zuerst, weil sie dem Kind am nächsten sind.
 - **Auswahl:** Unsichere Buchstaben kommen öfter. Mindestens jede vierte Aufgabe ist ein Buchstabe ab Stufe 4, sobald es einen gibt.
 - **Bei Frust:** Nach zwei Fehlversuchen in Folge kommt als Nächstes der sicherste Buchstabe.
