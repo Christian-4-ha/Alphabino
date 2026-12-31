@@ -8,7 +8,10 @@ schon sicher klappt.
 
 - Für iPad und iPhone im Querformat, nach dem ersten Öffnen auch ohne Internet
 - Mehrere Kinder, jedes mit eigenem Lernstand
-- Große, kleine oder beide Buchstaben auf Schreiblinien, im Spiel umschaltbar mit „A“ und „a“
+- Große, kleine, beide oder gemischte Buchstaben auf Schreiblinien: vor dem Spiel auf vier großen Karten gewählt, im Spiel
+  umschaltbar mit „A“ und „a“
+- Statistik für Eltern: je Buchstabe richtig und falsch, getrennt nach Groß, Klein und Beides, mit einem Stern für jeden
+  Buchstaben, den das Kind kann
 - Eigene Fotos und Aufnahmen: Wer Opa Willi kennt, kennt das W. Jedes Foto gilt für ausgewählte Kinder oder für alle
 - Keine Werbung, keine Kosten, keine Anmeldung
 

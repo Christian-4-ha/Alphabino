@@ -20,7 +20,7 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 - [ ] Im Spiel kommt der Laut sofort nach dem Tippen auf den linken Lautsprecher, nicht der Name („sss“, nicht „Es“).
       Mit „Ton“ → „Buchstabenname“ ist es der Name.
 - [ ] Schon das erste Antippen nach dem Start ist zu hören: Kind wählen, dann „Buchstaben lernen“.
-- [ ] Nach dem Namen des Spiels bleibt es still, auch bei jedem neuen Buchstaben.
+- [ ] Nach dem Namen des Spiels bleibt es still, auch beim Wählen der Karte und bei jedem neuen Buchstaben.
 - [ ] Zum Home-Bildschirm wechseln, eine Minute warten, zurückkehren: Der Ton geht noch.
 - [ ] Schnell auf mehrere Bilder tippen: Nichts hängt, zuletzt ist das letzte Bild zu hören.
 - [ ] Mit Stummschalter oder Lautlos-Modus: aufschreiben, ob Stimme und eigene Aufnahmen zu hören sind.
@@ -48,6 +48,17 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 - [ ] Hochkant erscheint das Bild zum Drehen. Zurück im Querformat ist alles wie vorher, auch getippter Text.
 - [ ] Langes Drücken auf Bilder und Knöpfe öffnet kein Menü und markiert nichts. Doppeltippen vergrößert nichts.
 
+## Auswahl und Statistik
+
+- [ ] Nach „Buchstaben lernen“ stehen vier Karten da. Findet das Kind ohne Vorlesen, was es möchte? Aufschreiben, ob es
+      „Beides“ und „Gemischt“ unterscheidet.
+- [ ] Mit „Gemischt“ kommen große und kleine Buchstaben im Wechsel, und die Knöpfe „A“ und „a“ fehlen.
+- [ ] App schließen und neu öffnen: Bei jedem Kind ist seine eigene letzte Wahl umrandet.
+- [ ] Ein paar Aufgaben lösen, eine davon erst falsch. Unter „Einstellungen“ → „Kinder“ → Name stimmen die Zahlen der
+      Statistik, und ein Tipp auf einen Buchstaben zeigt sie genau.
+- [ ] Nach dem Update von 1.1 steht dort bei allen „Noch nicht gespielt“, und das Spiel macht trotzdem bei den bekannten
+      Buchstaben weiter.
+
 ## VoiceOver
 
 Einschalten unter „Einstellungen“ → „Bedienungshilfen“ → „VoiceOver“. Doppeltippen löst dann aus, was vorgelesen wurde.
@@ -56,6 +67,7 @@ Einschalten unter „Einstellungen“ → „Bedienungshilfen“ → „VoiceOve
       Warnungen auch der Text.
 - [ ] Wischen nach links und rechts bleibt im Fenster und erreicht jeden Knopf darin, auch „Datei auswählen“.
 - [ ] Nach „Abbrechen“ geht es bei dem Knopf weiter, der das Fenster geöffnet hat.
+- [ ] In der Statistik liest es zu jedem Buchstaben „G: 7 richtig, 3 falsch“ und ob er einen Stern hat.
 
 ## Ohne Internet
 

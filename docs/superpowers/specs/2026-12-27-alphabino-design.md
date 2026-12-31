@@ -72,7 +72,7 @@ Nach der richtigen Antwort:
 ```
 
 **Aufgabe**
-- Links steht der Buchstabe groß, klein oder beides, immer derselbe Buchstabe **[Du]**. Was zu sehen ist, wählt man im Spiel mit den Knöpfen A und a oder in den Einstellungen; es gilt je Kind. Standard: beides **[Du]**.
+- Links steht der Buchstabe groß, klein oder beides, immer derselbe Buchstabe **[Du]**. Was zu sehen ist, wählt man seit 1.2 vor dem Spiel und im Spiel mit den Knöpfen A und a; es gilt je Kind. Standard: beides **[Du]**.
 - Die Buchstaben stehen auf vier Schreiblinien wie in der Grundschule, alle im gleichen Maßstab: Ein c ist niedriger als ein C, ein g reicht unter die Grundlinie. Das kleine l hat unten einen Bogen nach rechts, damit es nicht wie ein großes I aussieht **[Du]**. Andika enthält in den ausgelieferten Dateien kein solches l, deshalb ist es ein eigener Pfad aus dem Stamm des l und dem Fuß des t.
 - Rechts stehen vier Bilder, genau eines passt. Die Reihenfolge wechselt.
 - Das passende Bild ist immer das Standardbild des Buchstabens **[Du]**. Die drei anderen sind Standardbilder anderer Buchstaben **[Vorschlag]**.
@@ -97,7 +97,7 @@ Nach der richtigen Antwort:
 ### 4.4 Einstellungen
 Schutz: eine Rechenaufgabe wie 7 × 8, damit niemand eine PIN vergessen kann **[Vorschlag]**.
 
-- **Kinder:** anlegen, ändern, löschen; Schreibweise der Buchstaben (groß, klein, beides); aktive Buchstaben; Lernstand ansehen und zurücksetzen.
+- **Kinder:** anlegen, ändern, löschen; Statistik ansehen und Lernstand zurücksetzen; aktive Buchstaben. Die Schreibweise wählt man seit 1.2 vor dem Spiel.
 - **Buchstaben:** je Buchstabe das Standardbild festlegen, eigene Fotos mit Wort hinzufügen, Bilder ausblenden, Wörter und Laut selbst aufnehmen.
 - **Ton:** Laut oder Buchstabenname.
 - **Sicherung:** alles in eine Datei speichern und wiederherstellen, auch zum Übertragen zwischen iPad und iPhone. Ohne Kinder geht das Wiederherstellen direkt aus dem ersten Formular. Die Geräte gleichen sich nicht automatisch ab.

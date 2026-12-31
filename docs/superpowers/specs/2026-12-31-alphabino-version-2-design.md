@@ -31,6 +31,11 @@ Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild
 
 ## 3. Auswahl beim Start [Du]
 - Nach dem Antippen des Modus wählt man: Groß, Klein, Beides, Gemischt. Die letzte Wahl des Kindes ist hervorgehoben.
+- Vier große Karten zeigen ohne Lesen, worum es geht: A, a, A a und zwei Würfel, die sich abwechseln. Ein Tipp startet das Spiel, ohne Ton, damit es beim ersten Buchstaben still ist [Bau].
+- Zurück führt aus der Auswahl und aus dem Spiel ins Menü; das Haus bedeutet überall dasselbe. Für eine andere Schreibweise tippt man dort den Modus wieder an [Bau].
+- Wer im Spiel mit A und a umschaltet, ändert damit auch die letzte Wahl [Bau].
+- Die Einstellung „Schreibweise“ auf der Seite des Kindes entfällt: Gewählt wird vor jedem Spiel, sie hätte nur noch die Hervorhebung geändert. Die Liste der Kinder nennt die letzte Wahl [Bau].
+- Die Auswahl ist ein eigener Baustein. Der Schreibmodus kann davor eine zweite Frage („Frei“ oder „Nachfahren“) mit denselben Karten stellen [Bau].
 - „Gemischt“ zeigt je Aufgabe entweder groß oder klein; dann fehlen die Knöpfe A und a. Sonst bleiben sie.
 - Groß, Klein und Beides haben je einen eigenen Lernstand. Der bisherige gemeinsame Lernstand ist der Startwert für alle drei, damit kein Kind von vorn anfängt.
 - Der alte Lernstand wird nicht umgeschrieben, sondern bleibt liegen. Jede Schreibweise beginnt mit ihm, sobald sie das erste Mal gespielt wird. Eine noch offene oder wieder geöffnete Version 1.1 findet ihn unverändert vor; was dort danach gespielt wird, zählt nur für Schreibweisen, die in 1.2 noch nicht gespielt wurden [Bau].
@@ -45,7 +50,10 @@ Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild
 - **Kann das Kind (★):** die letzten fünf Antworten richtig, verteilt auf mindestens zwei Kalendertage. Ein Fehler nimmt den Stern. Buchstaben mit Stern kommen nur noch selten zur Auffrischung.
 - Der Stern bleibt, bis ein Fehler passiert, auch wenn die letzten fünf Antworten später alle auf einen Tag fallen. „Selten“ heißt: ein Viertel des sonstigen Gewichts. Die Regel „sicherer Buchstabe“ holt sie nicht zurück, nur nach zwei Fehlern in Folge kommen sie zur Ermutigung. Kann ein Kind fast alles, kommen sie öfter, weil es sonst zu wenige andere gibt [Bau].
 - Gezählt wird je Tag, damit später Zeiträume möglich sind. Die Statistik beginnt mit dem Update bei null und ist Teil der Sicherung. „Lernstand zurücksetzen“ löscht auch sie, mit Hinweis, und zwar für alle Schreibweisen [Bau].
-- Die Übersicht „Lernstand“ zeigt die Schreibweise, die beim Kind eingestellt ist [Bau].
+- Die Statistik ersetzt die Übersicht „Lernstand“ mit ihren Stufen. „Sicher“ (ab vier Punkten) und der Stern hätten sich widersprochen; jetzt gibt es eine Stelle und eine Aussage. Die Stufen steuern weiter die Auswahl der Buchstaben, zu sehen sind sie nicht mehr [Bau].
+- Zu sehen sind alle aktiven und alle schon gefragten Buchstaben, darunter unter „Kommt noch“ die noch nicht eingeführten. Zuerst erscheint die Schreibweise der letzten Wahl; gibt es dort nichts, eine gespielte [Bau].
+- Alle Balken haben denselben Maßstab. Ist einer mehr als dreimal so lang wie der mittlere (und steht für mehr als 20 Antworten), wird er gekürzt und bekommt eine Kerbe, damit die anderen lesbar bleiben. Die Zahlen stehen immer daneben [Bau].
+- Wer vor 1.2 gespielt hat, liest dort, dass nichts verloren ist, aber noch nichts gezählt wurde [Bau].
 - Zu finden bei den geschützten Einstellungen auf der Seite des Kindes. Richtig und falsch sind auch ohne Farbe zu unterscheiden; Zahlen sind ablesbar.
 
 ## 5. Buchstaben schreiben (2.0) [Du]
