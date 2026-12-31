@@ -35,8 +35,8 @@ export type Change =
  *   short, it has come to rest, and the other one has clearly written, farther
  *   than it. Then the other one's stroke is there instead. A very large contact
  *   may have come farther, and need not rest but only be slower.
- * - The one that had to give way is not forgotten. If it goes on by more than
- *   a hand slides, its whole stroke is there again.
+ * - A finished stroke is the end for all others: whoever still lies there leaves
+ *   no ink until it is lifted and comes down again.
  * - Where nobody can know, a finished stroke or dot is kept beside the one to
  *   be seen. Only what happens while that one is moving is no ink.
  *
@@ -87,7 +87,7 @@ interface Trace extends Contact {
   /** Where it was, and when, after it had moved the last time. */
   place: Point;
   movedAt: number;
-  /** It had to give way, or lay there while another one wrote. */
+  /** It had to give way to another one. */
   isHand: boolean;
   /** Where the one to be seen was when this one came. */
   seenAt: Point | undefined;
@@ -128,22 +128,16 @@ export function createPen(onChange: (change: Change) => void): Pen {
     return !trace.isHand && trace.reach >= LEAST_WRITTEN && isHandBeside(other, trace);
   }
 
-  /** From now on `trace` has to come far before it counts again. */
-  function layDown(trace: Trace): void {
-    trace.isHand = true;
-    trace.reach = 0;
-    trace.from = trace.points.at(-1)!;
-  }
-
-  function write(trace: Trace): void {
+  /** From now on `trace` is the one to be seen. */
+  function write(trace: Trace, change: Change = 'redraw'): void {
     const before = traces[0]!;
-    if (isDrawing && before !== trace) layDown(before);
+    if (isDrawing && before !== trace) Object.assign(before, { isHand: true, reach: 0, from: before.points.at(-1)! });
     trace.isHand = false;
     const others = without(trace);
     for (const other of others) other.seenAt = trace.points.at(-1);
     traces = [trace, ...others.filter(({ isHand }) => !isHand), ...others.filter(({ isHand }) => isHand)];
     isDrawing = true;
-    onChange(before === trace ? 'longer' : 'redraw');
+    onChange(change);
   }
 
   function end(trace: Trace, isInk: boolean): void {
@@ -153,9 +147,8 @@ export function createPen(onChange: (change: Change) => void): Pen {
     if (isSeen && isDrawing) {
       isDrawing = false;
       if (isInk) {
-        // Whoever lay there beside a finished stroke is a hand for good. Who had to give way may still go on.
-        traces = traces.filter(({ isHand }) => isHand);
-        traces.forEach(layDown);
+        // Whoever lies there beside a finished stroke is a hand for good, however far it is moved on.
+        traces = [];
       } else {
         // If the one to be seen was a hand, another one may have been writing.
         const [farthest] = traces.filter((other) => other.reach >= leastOf(other)).sort((a, b) => b.reach - a.reach);
@@ -213,7 +206,7 @@ export function createPen(onChange: (change: Change) => void): Pen {
         if (distance(point, trace.place) >= LEAST_MOVE) [trace.place, trace.movedAt] = [point, time];
       }
       const isWriter = isDrawing && trace === traces[0];
-      if (!isWriter && (isDrawing ? isRather(trace, time) : trace.reach >= leastOf(trace))) write(trace);
+      if (!isWriter && (isDrawing ? isRather(trace, time) : trace.reach >= leastOf(trace))) write(trace, trace === seen() ? 'longer' : 'redraw');
       else if (trace === seen()) onChange('longer');
     },
     up,

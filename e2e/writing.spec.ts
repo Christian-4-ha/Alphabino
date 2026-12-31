@@ -448,6 +448,67 @@ test.describe('the hand', () => {
     await expectStored(page, { 'Willi write:free:upper': { taskCount: 1, missesInRow: 0 } });
   });
 
+  for (const [letter, size] of [['E', 0], ['E', 1], ['L', 0], ['L', 1]] as const) {
+    test(`that moves on between the strokes and is pulled away leaves an ${letter} alone, ${size ? 'with' : 'without'} contact sizes`, async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'Only Chromium can simulate several fingers');
+      await startWriting(page, [letter]);
+      const devtools = await page.context().newCDPSession(page);
+      const toScreen = await page.locator('.field__paper').evaluate((paper) => {
+        const { a, e, f } = (paper as unknown as SVGSVGElement).getScreenCTM()!;
+        return { scale: a, left: e, top: f };
+      });
+      const point = ({ x, y }: { x: number; y: number }, id: number) => ({
+        x: toScreen.left + x * toScreen.scale, y: toScreen.top + y * toScreen.scale, id, ...(size ? { radiusX: id === 0 ? 55 : 22, radiusY: id === 0 ? 55 : 22 } : {}),
+      });
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', ...touchPoints: ReturnType<typeof point>[]) =>
+        devtools.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const palm = { x: -45, y: 25 };
+      const slide = async (by: number) => {
+        for (let i = 0; i < 5; i++) {
+          palm.x += by / 5;
+          await touch('touchMove', point(palm, 0));
+        }
+      };
+      await touch('touchStart', point(palm, 0));
+      await slide(12);
+      const strokes = strokesOf(letter);
+      for (const [i, points] of strokes.entries()) {
+        await page.waitForTimeout(i === 0 ? 500 : 50);
+        await touch('touchStart', point(palm, 0), point(points[0]!, 1));
+        for (const at of points.slice(1)) await touch('touchMove', point(palm, 0), point(at, 1));
+        await touch('touchEnd', point(points.at(-1)!, 1));
+        if (i < strokes.length - 1) await slide(25);
+      }
+      for (const points of strokes) expect(await hasInkAt(page, points[Math.floor(points.length / 2)]!)).toBe(true);
+      await slide(-50);
+      expect(await hasInkAt(page, { x: palm.x + 25, y: palm.y })).toBe(false);
+      await touch('touchEnd');
+      await expect(model(page)).toBeVisible();
+      await expectStored(page, { 'Willi write:free:upper': { taskCount: 1, missesInRow: 0 } });
+    });
+  }
+
+  test('shows exactly what is stored, whoever takes over', async ({ page }) => {
+    await startWriting(page, ['E']);
+    const slide = (id: number, from: number, to: number, y: number): PointerStep[] =>
+      Array.from({ length: 8 }, (_, i) => ({ type: 'move', id, at: { x: from + ((to - from) * (i + 1)) / 8, y }, isPrimary: id === 1 }));
+    // One gives way, the system takes the other one's stroke away, and the first goes on.
+    await send(page, [{ type: 'down', id: 1, at: { x: -40, y: 0 } }, ...slide(1, -40, -26, 0)]);
+    await page.waitForTimeout(500);
+    await send(page, [{ type: 'down', id: 2, at: { x: -40, y: -50 }, isPrimary: false }, ...slide(2, -40, 20, -50)]);
+    expect([await hasInkAt(page, { x: -33, y: 0 }), await hasInkAt(page, { x: 0, y: -50 })]).toEqual([false, true]);
+    await send(page, [{ type: 'cancel', id: 2, at: { x: 20, y: -50 }, isPrimary: false }, ...slide(1, -26, 40, 0)]);
+    expect([await hasInkAt(page, { x: -33, y: 0 }), await hasInkAt(page, { x: 10, y: 0 }), await hasInkAt(page, { x: 0, y: -50 })]).toEqual([true, true, false]);
+    await send(page, [{ type: 'up', id: 1, at: { x: 40, y: 0 } }]);
+    // The one that is there first is taken away while another one is moving.
+    await send(page, [
+      { type: 'down', id: 1, at: { x: -40, y: 20 } }, ...slide(1, -40, 40, 20),
+      { type: 'down', id: 2, at: { x: -40, y: -50 }, isPrimary: false }, ...slide(2, -40, 20, -50),
+      { type: 'cancel', id: 1, at: { x: 40, y: 20 } },
+    ]);
+    expect([await hasInkAt(page, { x: 0, y: 20 }), await hasInkAt(page, { x: 0, y: -50 }), await hasInkAt(page, { x: 10, y: 0 })]).toEqual([false, true, true]);
+  });
+
   test('that rests on the field lets real fingers use the buttons, once per tap', async ({ page, browserName }) => {
     test.skip(browserName !== 'chromium', 'Only Chromium can simulate several fingers');
     await startWriting(page, ['E']);

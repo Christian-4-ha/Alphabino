@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { seeded } from '../../learning/seeded.testkit';
 import type { Point } from '../../writing/path';
 import { createPen } from './pen';
 import type { Change, Pen } from './pen';
@@ -270,7 +271,7 @@ describe('a finger beside another contact', () => {
       steps: [...line(1, 0, 0, 18), ...line(2, 1_100, 200, 210), ...goOn(1, 2_500, 18, 60), lift(1, 3_200)] },
     { name: 'pauses and is to be seen all the while', strokes: [[200, 200]], current: [0, 18],
       steps: [...line(1, 0, 0, 18), ...tap(2, 1_100, 200)] },
-    { name: 'goes on although another one has written meanwhile', strokes: [[200, 240], [0, 60]],
+    { name: 'goes on although another one has written meanwhile, but too late', strokes: [[200, 240]],
       steps: [...line(1, 0, 0, 18), ...stroke(2, 1_100, 200, 240), ...goOn(1, 2_500, 18, 60), lift(1, 3_200)] },
     { name: 'goes on although another one has written meanwhile and stays', strokes: [[0, 60], [200, 240]],
       steps: [...line(1, 0, 0, 18), ...line(2, 1_100, 200, 240), ...goOn(1, 2_500, 18, 60), lift(1, 3_200), lift(2, 4_000)] },
@@ -306,9 +307,70 @@ describe('a finger beside another contact', () => {
     expect(played.current).toEqual(current);
   });
 
-  it('is there again as a whole when it goes on after another one has written', () => {
-    play([...line(1, 0, 0, 18), ...stroke(2, 1_100, 200, 240), ...goOn(1, 2_500, 18, 60)]);
-    expect(pen.isDrawing).toBe(true);
+  it.each([['of unknown size', 1, 1], ['known by their sizes', FINGER, HAND]])('writes letters beside a hand that moves on between the strokes, %s', (_, finger, hand) => {
+    const steps = [...line(1, 0, 500, 512, 200, hand), ...writtenE(1_000, finger)];
+    const movedOn = [0, 1, 2, 3].flatMap((i) => goOn(1, 1_620 + 1_000 * i, 512 + 25 * i, 537 + 25 * i, 350, hand));
+    // In the end it is pulled away.
+    expect(play([...steps, ...movedOn, ...goOn(1, 5_000, 612, 670, 300, hand), lift(1, 5_400)])).toEqual({ strokes: E, current: undefined });
+    expect(pen.isDrawing).toBe(false);
+  });
+
+  it('is there as a whole when the system takes away the stroke of the one it gave way to', () => {
+    play([...line(1, 0, 0, 18), ...line(2, 1_100, 200, 240), [1_800, () => pen.cancel(2)], ...goOn(1, 2_500, 18, 60)]);
     expect(pen.current!.map(({ x }) => Math.round(x))).toEqual([0, 2, 4, 5, 7, 9, 11, 13, 14, 16, 18, 22, 26, 31, 35, 39, 43, 47, 52, 56, 60]);
+  });
+});
+
+describe('what is to be seen', () => {
+  /** Paints like the field: goes on where it stopped unless it is told to begin anew. */
+  function watched(): { pen: Pen; painted: () => Set<Point> } {
+    let painted = new Set<Point>();
+    let drawn = 0;
+    const paint = (points: readonly Point[], from = 0) => points.slice(from).forEach((point) => painted.add(point));
+    const goesOn = () => {
+      paint(own.current!, drawn);
+      drawn = own.current!.length - 1;
+    };
+    const own = createPen((change) => {
+      if (change === 'begun') drawn = 0;
+      if (change === 'begun' || change === 'longer') goesOn();
+      if (change !== 'redraw') return;
+      painted = new Set();
+      drawn = 0;
+      own.strokes.forEach((points) => paint(points));
+      if (own.current) goesOn();
+    });
+    return { pen: own, painted: () => painted };
+  }
+
+  it('is always what is stored and the stroke being written, whatever happens', () => {
+    for (let seed = 1; seed <= 400; seed++) {
+      const random = seeded(seed);
+      const pick = <T>(all: readonly T[]): T => all[Math.floor(random() * all.length)]!;
+      const { pen: own, painted } = watched();
+      const places = new Map<number, Point>();
+      let time = 10_000;
+      for (let id = 0, step = 0; step < 120; step++) {
+        time += pick([0, 20, 100, 500, 900]);
+        const what = random();
+        const known = places.size > 0 ? pick([...places.keys()]) : undefined;
+        if (known === undefined || (what < 0.15 && places.size < 4)) {
+          const point = at(100 * random(), 100 * random());
+          own.down({ id: ++id, type: random() < 0.03 ? 'pen' : 'touch', isPrimary: places.size === 0 || random() < 0.03, time, size: pick([1, 45, 110]) }, point);
+          places.set(id, point);
+        } else if (what < 0.8) {
+          const { x, y } = places.get(known)!;
+          const point = at(x + 24 * random() - 8, y + 24 * random() - 8);
+          own.move(known, [point], time, 1);
+          places.set(known, point);
+        } else {
+          if (what < 0.93) own.up(known, time);
+          else own.cancel(known);
+          places.delete(known);
+        }
+        const stored = new Set([...own.strokes, own.current ?? []].flat());
+        if (painted().size !== stored.size || [...stored].some((point) => !painted().has(point))) throw new Error(`Not the same, seed ${seed}, step ${step}`);
+      }
+    }
   });
 });
