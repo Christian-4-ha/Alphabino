@@ -225,7 +225,24 @@ test.describe('writing freely', () => {
     await write(page, strokesOf('B').slice(0, 1));
     await finish(page).tap();
     await expect(page.locator('.field')).toHaveAttribute('data-hint', 'unfinished');
+    // Large, and with its tip where the child has stopped.
+    const [pencil, field] = [(await page.locator('.field__pencil').boundingBox())!, (await page.locator('.field').boundingBox())!];
+    expect(pencil.height).toBeGreaterThan(field.height * 0.2);
+    const end = await page.locator('.field__paper').evaluate((paper, { x, y }) => {
+      const { x: px, y: py } = new DOMPoint(x, y).matrixTransform((paper as unknown as SVGSVGElement).getScreenCTM()!);
+      return { x: px, y: py };
+    }, strokesOf('B')[0]!.at(-1)!);
+    expect(Math.abs(pencil.x + pencil.width * 0.21 - end.x)).toBeLessThan(6);
+    expect(Math.abs(pencil.y + pencil.height * 0.79 - end.y)).toBeLessThan(6);
+    // Impatient, but the letter is still there.
+    await page.waitForTimeout(500);
+    await finish(page).tap();
+    await expect(dashes(page)).toHaveCount(0);
     expect(await inkAmount(page)).toBeGreaterThan(0);
+    // Out of the way as soon as the child goes on.
+    await expect(page.locator('.field__pencil')).toBeVisible();
+    await write(page, strokesOf('B').slice(1, 2).map((points) => points.slice(0, 20)));
+    await expect(page.locator('.field__pencil')).toBeHidden({ timeout: 500 });
     await button(page, 'Radieren').tap();
     await write(page, strokesOf('b'));
     await finish(page).tap();
@@ -235,6 +252,22 @@ test.describe('writing freely', () => {
     await write(page, strokesOf('B'));
     await expect(model(page)).toBeVisible();
     await expectStored(page, { 'Willi write:free:upper': { taskCount: 1, missesInRow: 0 } });
+  });
+
+  test('a "Fertig" that comes too late does not skip the applause', async ({ page }) => {
+    await startWriting(page, ['E']);
+    const box = (await finish(page).boundingBox())!;
+    await write(page, strokesOf('E'));
+    await expect(model(page)).toBeVisible();
+    for (const pause of [500, 200]) {
+      await page.waitForTimeout(pause);
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    }
+    await page.waitForTimeout(300);
+    await expect(model(page)).toBeVisible();
+    // Playwright waits until the button may be used.
+    await next(page).tap();
+    await expect(model(page)).toHaveCount(0);
   });
 
   test('the eraser empties the field and does not count', async ({ page }) => {
@@ -394,6 +427,61 @@ test.describe('the hand', () => {
     await expect(model(page)).toBeVisible();
   });
 
+  test('that slides while it settles, and rests there, stops neither the finger nor the buttons', async ({ page }) => {
+    await startWriting(page, ['E']);
+    const strokes = strokesOf('E');
+    const palm = { x: 45, y: 25 };
+    await send(page, [{ type: 'down', id: 1, at: palm }, { type: 'move', id: 1, at: { x: 38, y: 22 } }, { type: 'move', id: 1, at: { x: 33, y: 20 } }]);
+    await page.waitForTimeout(500);
+    const beside = (points: Stroke, id: number): PointerStep[] => [
+      { type: 'down', id, at: points[0]!, isPrimary: false },
+      ...points.slice(1).map((at): PointerStep => ({ type: 'move', id, at, isPrimary: false })),
+      { type: 'up', id, at: points.at(-1)!, isPrimary: false },
+    ];
+    await send(page, strokes.slice(0, 3).flatMap((points, i) => beside(points, 10 + i)));
+    expect(await hasInkAt(page, strokes[0]![10]!)).toBe(true);
+    expect(await hasInkAt(page, { x: 38, y: 22 })).toBe(false);
+    await finish(page).tap();
+    await expect(page.locator('.field')).toHaveAttribute('data-hint', 'unfinished');
+    await send(page, beside(strokes[3]!, 20));
+    await expect(model(page)).toBeVisible();
+    await expectStored(page, { 'Willi write:free:upper': { taskCount: 1, missesInRow: 0 } });
+  });
+
+  test('that rests on the field lets real fingers use the buttons, once per tap', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'Only Chromium can simulate several fingers');
+    await startWriting(page, ['E']);
+    await write(page, strokesOf('E').slice(0, 2));
+    const devtools = await page.context().newCDPSession(page);
+    const field = (await page.locator('.field').boundingBox())!;
+    const hand = { x: field.x + field.width * 0.8, y: field.y + field.height * 0.9, id: 0 };
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', touchPoints: { x: number; y: number; id: number }[]) =>
+      devtools.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const tapBeside = async (name: string) => {
+      const box = (await button(page, name).boundingBox())!;
+      const finger = { x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 };
+      await touch('touchStart', [hand, finger]);
+      // Only this one is lifted.
+      await touch('touchEnd', [finger]);
+    };
+    await touch('touchStart', [hand]);
+    for (let i = 0; i < 4; i++) await touch('touchMove', [Object.assign(hand, { x: hand.x - 8 })]);
+    await page.waitForTimeout(500);
+    await page.evaluate(() => {
+      const taps: string[] = [];
+      Object.assign(window, { taps });
+      for (const node of document.querySelectorAll('.board button')) node.addEventListener('click', () => taps.push(node.getAttribute('aria-label')!));
+    });
+    await tapBeside('Fertig');
+    await expect(page.locator('.field')).toHaveAttribute('data-hint', 'unfinished');
+    await page.waitForTimeout(700);
+    await tapBeside('Radieren');
+    await expect.poll(() => inkAmount(page)).toBe(0);
+    await page.waitForTimeout(500);
+    expect(await page.evaluate(() => (window as unknown as { taps: string[] }).taps)).toEqual(['Fertig', 'Radieren']);
+    await touch('touchEnd', []);
+  });
+
   test('a mouse writes as well, also when it leaves the field meanwhile', async ({ page }) => {
     await startWriting(page, ['L']);
     const box = (await page.locator('.field').boundingBox())!;
@@ -447,6 +535,26 @@ test.describe('the hand', () => {
       .filter((type) => !field.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }))));
     expect(refused).toEqual(['touchstart', 'touchmove', 'contextmenu', 'selectstart', 'dragstart']);
   });
+});
+
+test('a finger that comes down in the very moment the field gets another size writes where it is', async ({ page }) => {
+  await startWriting(page, ['E']);
+  await page.locator('.field').evaluate((field) => {
+    // All at once, so that nobody has told the field about its new size yet.
+    field.style.cssText = 'inset: 0 40% 40% 0';
+    const { left, top, width, height } = field.getBoundingClientRect();
+    ['down', 'move', 'move', 'up'].forEach((type, i) => field.dispatchEvent(new PointerEvent(`pointer${type}`, {
+      pointerId: 5, pointerType: 'touch', isPrimary: true, clientX: left + width / 2, clientY: top + height * (0.3 + 0.1 * Math.min(i, 2)),
+    })));
+  });
+  await page.waitForTimeout(200);
+  const middle = await page.locator('.field').evaluate((field) => {
+    const { left, top, width, height } = field.getBoundingClientRect();
+    const toUnits = field.querySelector<SVGSVGElement>('.field__paper')!.getScreenCTM()!.inverse();
+    const { x, y } = new DOMPoint(left + width / 2, top + height * 0.4).matrixTransform(toUnits);
+    return { x, y };
+  });
+  expect(await hasInkAt(page, middle)).toBe(true);
 });
 
 test('turning the device keeps the drawing in its place on the lines', async ({ page }) => {

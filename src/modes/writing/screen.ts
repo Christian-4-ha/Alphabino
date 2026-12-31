@@ -21,6 +21,7 @@ import { createWritingGame } from './game';
 import type { WritingGame } from './game';
 import { MODE_ID } from './id';
 import { createWatch, pauseFor } from './pause';
+import { takeTapsBesideHand } from './taps';
 
 /** No taps count while the board changes, so a double tap counts once. */
 const CHANGE_MS = 450;
@@ -41,6 +42,7 @@ async function load(child: Profile, exercise: Exercise, variant: WritingVariant,
 export const writingScreen = (child: Profile, variant: WritingVariant): Screen => (root, nav) => {
   const exercise: Exercise = { modeId: MODE_ID, variant };
   root.classList.add('letters', 'writing');
+  takeTapsBesideHand(root);
   root.append(
     el('header', { className: 'bar' },
       el('h1', { className: 'visually-hidden' }, 'Buchstaben schreiben'),
@@ -97,7 +99,7 @@ function play(root: HTMLElement, nav: Nav, game: WritingGame, images: Images, sa
   const onTap = (act: () => void) => (): void => { if (!isChanging) act(); };
 
   /** For what changes the drawing: while a finger writes, a tap below the field comes from the hand. */
-  const onFieldTap = (act: () => void) => onTap(() => { if (!board.field.isDrawing) act(); });
+  const onFieldTap = (act: () => void) => onTap(() => { if (!board.field.isWriting) act(); });
 
   const watch = createWatch(() => {
     const answer = game.look(board.field.strokes);

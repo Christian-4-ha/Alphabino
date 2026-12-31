@@ -18,7 +18,11 @@ const DOT = 9.5;
 const FAR = 500;
 /** As long as the animations in the style sheet. */
 const FADE_MS = 350;
-const HINT_MS = 1_800;
+/** As long as the animations in the style sheet as well. */
+const HINT_MS = 2_400;
+/** Size of the pencil, in shares of the field's height, and where its tip is in its picture. */
+const PENCIL = 0.3;
+const TIP = { x: 5 / 24, y: 19 / 24 };
 
 /** What the field says without words, after "Fertig". */
 export type FieldHint = 'unfinished' | 'size' | 'missed';
@@ -28,8 +32,8 @@ export interface Field {
   element: HTMLElement;
   /** What is finished of the drawing, in the units of `LINES`. */
   readonly strokes: Strokes;
-  /** Somebody is writing right now. */
-  readonly isDrawing: boolean;
+  /** Somebody is writing right now. False for a hand that rests on the field. */
+  readonly isWriting: boolean;
   /** Empties the field for a new task. */
   showTask(way: CaseMode, model: ModelStroke[]): void;
   /** Shows or hides the dashes along the letters. */
@@ -128,11 +132,13 @@ export function createField(onInk: (isDrawing: boolean) => void): Field {
   const marks = drawing('<svg class="field__marks"></svg>');
   const newCanvas = () => el('canvas', { className: 'field__ink' });
   let ink = new Ink(newCanvas());
-  const element = el('div', { className: 'field', role: 'img' },
-    paper, ink.canvas, marks, el('span', { className: 'field__pencil', ariaHidden: 'true' }, icon('pencil')));
+  const pencil = el('span', { className: 'field__pencil', ariaHidden: 'true' }, icon('pencil'));
+  const element = el('div', { className: 'field', role: 'img' }, paper, ink.canvas, marks, pencil);
 
   let frame = frameFor(1);
   let view = viewOf(frame, 0, 0);
+  /** The size that `view` is for. */
+  let fitted = { width: 0, height: 0 };
   let model: ModelStroke[] = [];
   let isOpen = false;
   let isGuided = false;
@@ -143,6 +149,8 @@ export function createField(onInk: (isDrawing: boolean) => void): Field {
     if (change === 'begun' || change === 'longer') ink.goOn(pen.current!);
     else if (change === 'redraw' || pen.strokes.at(-1)!.length === 1) ink.draw(pen.strokes, pen.current);
     if (change === 'ended' || change === 'redraw') drawGuide();
+    // The pencil must not cover what is being written now.
+    if (change === 'longer' && pen.isDrawing && element.dataset.hint) endHint();
     // A hand that only lies there trembles.
     if (change !== 'longer' || pen.isDrawing) onInk(pen.isDrawing);
   });
@@ -159,19 +167,40 @@ export function createField(onInk: (isDrawing: boolean) => void): Field {
 
   function fit(): void {
     const { clientWidth: width, clientHeight: height } = element;
+    fitted = { width, height };
     view = viewOf(frame, width, height);
     for (const svg of [paper, marks]) svg.setAttribute('viewBox', `${frame.left} ${frame.top} ${frame.width} ${frame.height}`);
     ink.prepare(width, height, view);
     ink.draw(pen.strokes, pen.current);
+    placePencil();
   }
+
+  /** Puts the tip of the pencil where the child has stopped, or as near to it as there is room for all of it. */
+  function placePencil(): void {
+    const end = pen.strokes.at(-1)?.at(-1);
+    if (!end) return;
+    const { width, height } = fitted;
+    const size = PENCIL * height;
+    const within = (value: number, most: number): string => `${Math.max(0, Math.min(most - size, value))}px`;
+    Object.assign(pencil.style, {
+      width: `${size}px`, height: `${size}px`,
+      left: within((end.x - view.left) * view.scale - TIP.x * size, width),
+      top: within((end.y - view.top) * view.scale - TIP.y * size, height),
+    });
+  }
+
   const resizing = new ResizeObserver(fit);
   resizing.observe(element);
 
   /** Places in the units of the lines. Whatever is animated at the moment only moves them a little. */
   function placesOf(events: readonly PointerEvent[]): Point[] {
+    // Right after the device was turned the observer has not told yet.
+    if (element.clientWidth !== fitted.width || element.clientHeight !== fitted.height) fit();
     const { left, top } = element.getBoundingClientRect();
     return events.map(({ clientX, clientY }) => ({ x: view.left + (clientX - left) / view.scale, y: view.top + (clientY - top) / view.scale }));
   }
+
+  const sizeOf = ({ width, height }: PointerEvent): number => Math.max(width, height);
 
   element.addEventListener('pointerdown', (event) => {
     // Not the other buttons of a mouse or pencil.
@@ -182,12 +211,12 @@ export function createField(onInk: (isDrawing: boolean) => void): Field {
     } catch {
       // Lifted again already.
     }
-    pen.down({ id: event.pointerId, type: event.pointerType, isPrimary: event.isPrimary, time: event.timeStamp }, placesOf([event])[0]!);
+    pen.down({ id: event.pointerId, type: event.pointerType, isPrimary: event.isPrimary, time: event.timeStamp, size: sizeOf(event) }, placesOf([event])[0]!);
   });
   element.addEventListener('pointermove', (event) => {
     // All places since the last picture, where the browser tells them. Some versions of Safari give an empty list.
     const all = event.getCoalescedEvents?.() ?? [];
-    pen.move(event.pointerId, placesOf(all.length > 0 ? all : [event]));
+    pen.move(event.pointerId, placesOf(all.length > 0 ? all : [event]), event.timeStamp, sizeOf(event));
   });
   element.addEventListener('pointerup', (event) => pen.up(event.pointerId, event.timeStamp));
   element.addEventListener('pointercancel', (event) => pen.cancel(event.pointerId));
@@ -223,7 +252,7 @@ export function createField(onInk: (isDrawing: boolean) => void): Field {
   return {
     element,
     get strokes() { return pen.strokes; },
-    get isDrawing() { return pen.isDrawing; },
+    get isWriting() { return pen.isWriting(performance.now()); },
     showTask(way, letters) {
       endHint();
       isOpen = true;
@@ -253,6 +282,7 @@ export function createField(onInk: (isDrawing: boolean) => void): Field {
     },
     hint(hint) {
       endHint();
+      placePencil();
       // Read, so that the same animation begins anew.
       void element.offsetWidth;
       element.dataset.hint = hint;

@@ -114,6 +114,18 @@ describe('a task without help', () => {
     expect(start('I', 'lower').finish(ink('I').slice(0, 1)).reaction).toBe('size');
   });
 
+  it('repeats the hint, and nothing else, for a "Fertig" with the same drawing', () => {
+    const game = start('E', 'upper');
+    const begun = ink('E').slice(0, 3);
+    // Everything the field gives is a list of its own.
+    for (let i = 0; i < 4; i++) expect(game.finish([...begun])).toEqual({ reaction: 'unfinished' });
+    expect(game.isGuided).toBe(false);
+    expect(game.finish([...begun, ink('X')[0]!]).reaction).toBe('help');
+    const other = start('E', 'upper');
+    other.finish(begun);
+    expect(other.look(ink('E'))).toEqual(right);
+  });
+
   it('does not call another letter unfinished, although parts of it would fit', () => {
     for (const [asked, written] of [['B', 'S'], ['O', 'C'], ['E', 'S'], ['A', 'M']] as const) {
       expect(start(asked, 'upper').finish(ink(written)).reaction, `${written} for ${asked}`).toBe('help');

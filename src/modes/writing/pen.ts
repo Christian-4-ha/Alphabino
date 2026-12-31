@@ -10,6 +10,8 @@ export interface Contact {
   isPrimary: boolean;
   /** In milliseconds, on any clock. */
   time: number;
+  /** The larger side of the area it covers, in CSS px; 1 where the browser does not know. */
+  size: number;
 }
 
 /** What has happened to the ink. */
@@ -24,9 +26,10 @@ export type Change =
 
 /**
  * Makes strokes out of fingers, a pencil or a mouse. Only one of them writes
- * at a time: who comes down while another one is writing leaves no ink at all,
- * and a hand that only lies there never becomes the one that writes. All
- * places are in the units of `LINES`.
+ * at a time, and all others leave no ink at all. A hand that only lies there
+ * never becomes the one that writes. If one slides while it settles, it is
+ * taken for the writing finger at first; as soon as the real one shows, that
+ * one's stroke is there instead. All places are in the units of `LINES`.
  */
 export interface Pen {
   /** The finished strokes. */
@@ -35,8 +38,10 @@ export interface Pen {
   readonly current: readonly Point[] | undefined;
   /** False while something only lies there. */
   readonly isDrawing: boolean;
+  /** False also while the one that draws has come to rest. */
+  isWriting(time: number): boolean;
   down(contact: Contact, point: Point): void;
-  move(id: number, points: readonly Point[]): void;
+  move(id: number, points: readonly Point[], time: number, size: number): void;
   up(id: number, time: number): void;
   /** The system has taken the contact for something else, such as a gesture or a palm: its ink goes. */
   cancel(id: number): void;
@@ -50,24 +55,67 @@ const LEAST_MOVE = 4;
 const LONGEST_TAP_MS = 800;
 /** So long after the pencil every touch is the hand that holds it. */
 const PENCIL_MS = 4_000;
+/** Who has hardly moved for so long rests. */
+const REST_MS = 400;
+/** So far a hand may slide while it settles: 30 px on a small iPhone. Who has come farther writes. */
+const MOST_SETTLING = 20;
+/** Who writes comes this many times as far as the hand has slid. */
+const CLEARLY_FARTHER = 1.5;
+/** A hand covers this many times as much as a finger, and at least so many px. */
+const HAND_TO_FINGER = 1.8;
+const SMALLEST_HAND = 50;
 
 interface Trace extends Contact {
   points: Point[];
+  /** How far it has come from its beginning. */
+  reach: number;
+  /** Where it was, and when, after it had moved the last time. */
+  place: Point;
+  movedAt: number;
 }
+
+const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
+const rests = (trace: Trace, time: number): boolean => time - trace.movedAt >= REST_MS;
+const isHandBeside = (hand: Trace, finger: Trace): boolean => hand.size >= SMALLEST_HAND && hand.size >= HAND_TO_FINGER * finger.size;
 
 export function createPen(onChange: (change: Change) => void): Pen {
   let strokes: Point[][] = [];
-  /** Who may still write, in the order in which they came down. Only one if `isDrawing`. */
+  /** Who may still write. The first one is to be seen: the one that writes if `isDrawing`, else the one that came first. */
   let traces: Trace[] = [];
   let isDrawing = false;
   let pencilUntil = -Infinity;
 
   const traceOf = (id: number): Trace | undefined => traces.find((trace) => trace.id === id);
 
+  /** Whether `trace` is the finger, and what is to be seen only the hand that has slid while it settled. */
+  function isRather(trace: Trace, time: number, isLifted = false): boolean {
+    const seen = traces[0]!;
+    if (trace === seen || seen.type === 'pen' || isHandBeside(trace, seen)) return false;
+    const hasMoved = trace.reach >= LEAST_MOVE;
+    if (hasMoved && isHandBeside(seen, trace)) return true;
+    if (seen.reach > MOST_SETTLING || !rests(seen, time)) return false;
+    // Whoever is lifted will not come any farther.
+    return isLifted ? hasMoved || time - trace.time <= LONGEST_TAP_MS : trace.reach >= CLEARLY_FARTHER * seen.reach;
+  }
+
+  function write(trace: Trace): void {
+    const isSeen = trace === traces[0];
+    // The one before was a hand if there was one, and does not write any more.
+    traces = [trace, ...traces.filter((other) => other !== trace && !(isDrawing && other === traces[0]))];
+    isDrawing = true;
+    onChange(isSeen ? 'longer' : 'redraw');
+  }
+
   function end(trace: Trace, isInk: boolean): void {
     const isCurrent = trace === traces[0];
     traces = traces.filter((other) => other !== trace);
-    if (isCurrent) isDrawing = false;
+    if (isCurrent && isDrawing) {
+      // Whoever was there beside a finished stroke is a hand. If there was none, another one may have been writing.
+      const [farthest] = isInk ? [] : [...traces].sort((a, b) => b.reach - a.reach);
+      isDrawing = !!farthest && farthest.reach >= LEAST_MOVE;
+      if (isDrawing) traces = [farthest!, ...traces.filter((other) => other !== farthest)];
+      else if (isInk) traces = [];
+    }
     if (isInk) strokes = [...strokes, trace.points];
     if (isInk || isCurrent) onChange(isInk && isCurrent && traces.length === 0 ? 'ended' : 'redraw');
   }
@@ -76,6 +124,13 @@ export function createPen(onChange: (change: Change) => void): Pen {
     const trace = traceOf(id);
     if (!trace) return;
     if (trace.type === 'pen') pencilUntil = time + PENCIL_MS;
+    if (isDrawing && trace !== traces[0]) {
+      if (!isRather(trace, time, true)) {
+        traces = traces.filter((other) => other !== trace);
+        return;
+      }
+      write(trace);
+    }
     const isHand = !isDrawing && traces.length > 1 && time - trace.time > LONGEST_TAP_MS;
     end(trace, !isHand);
   }
@@ -84,37 +139,36 @@ export function createPen(onChange: (change: Change) => void): Pen {
     get strokes() { return strokes; },
     get current() { return traces[0]?.points; },
     get isDrawing() { return isDrawing; },
+    isWriting: (time) => isDrawing && !rests(traces[0]!, time),
     down(contact, point) {
       const { type, isPrimary, time } = contact;
-      if (type === 'touch' && time < pencilUntil) return;
+      if (type === 'touch' && (time < pencilUntil || traces[0]?.type === 'pen')) return;
       if (isPrimary) {
         // Whoever else of this type is still known was lifted without a word.
         for (const { id, type: other } of traces) if (other === type) up(id, time);
       }
-      const trace = { ...contact, points: [point] };
+      const trace: Trace = { ...contact, points: [point], reach: 0, place: point, movedAt: time };
       if (type === 'pen' && traces.length > 0) {
         traces = [trace];
         isDrawing = true;
         return onChange('redraw');
       }
-      if (isDrawing) return;
       traces.push(trace);
+      if (traces.length > 1) return;
       isDrawing = type === 'pen';
-      if (traces.length === 1) onChange('begun');
+      onChange('begun');
     },
-    move(id, points) {
+    move(id, points, time, size) {
       const trace = traceOf(id);
       if (!trace) return;
       trace.points.push(...points);
-      const [start] = trace.points;
-      if (!isDrawing && points.some(({ x, y }) => Math.hypot(x - start!.x, y - start!.y) >= LEAST_MOVE)) {
-        const isSeen = trace === traces[0];
-        traces = [trace];
-        isDrawing = true;
-        onChange(isSeen ? 'longer' : 'redraw');
-      } else if (trace === traces[0]) {
-        onChange('longer');
+      trace.size = Math.max(trace.size, size);
+      for (const point of points) {
+        trace.reach = Math.max(trace.reach, distance(point, trace.points[0]!));
+        if (distance(point, trace.place) >= LEAST_MOVE) [trace.place, trace.movedAt] = [point, time];
       }
+      if (isDrawing ? isRather(trace, time) : trace.reach >= LEAST_MOVE) write(trace);
+      else if (trace === traces[0]) onChange('longer');
     },
     up,
     cancel(id) {
@@ -122,7 +176,10 @@ export function createPen(onChange: (change: Change) => void): Pen {
       if (trace) end(trace, false);
     },
     cancelAll() {
-      for (const trace of traces) end(trace, false);
+      if (traces.length === 0) return;
+      traces = [];
+      isDrawing = false;
+      onChange('redraw');
     },
     clear() {
       strokes = [];

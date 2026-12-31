@@ -26,7 +26,7 @@ export interface BoardTaps {
 /** Everything to be seen of a task. Knows nothing of rules, sound and time. */
 export interface Board {
   element: HTMLElement;
-  field: Pick<Field, 'strokes' | 'isDrawing' | 'erase' | 'stop'>;
+  field: Pick<Field, 'strokes' | 'isWriting' | 'erase' | 'stop'>;
   showTask(task: WritingTask, isGuided: boolean, picture: Picture): void;
   /** What "Fertig" leads to as long as the task is not solved. */
   react(reaction: Exclude<Reaction, 'right' | 'over'>): void;
@@ -37,6 +37,9 @@ export interface Board {
 
 /** How long it takes to write the letter once more, for the style sheet. */
 const WRITING_MS = 900;
+
+/** So long the applause cannot be skipped: "Nächster" appears where "Fertig" was, which a finger may just be on its way to. */
+const APPLAUSE_MS = 1_200;
 
 /** `model` drawn by an invisible hand, one stroke after the other. */
 function writtenModel({ model, forms }: WritingTask): SVGElement {
@@ -88,11 +91,15 @@ export function createBoard(images: Images, taps: BoardTaps): Board {
       el('div', { className: 'tools' }, tool('', 'speaker', 'Wort anhören', taps.onWord), more),
       el('div', { className: 'tools' }, sign.element, erase, finish, listen, next)));
 
+  let applause: ReturnType<typeof setTimeout>;
   function setSolved(solved: boolean, hasMore: boolean): void {
     solution.hidden = !solved;
     more.hidden = !hasMore;
     for (const node of [sign.element, erase, finish]) node.hidden = solved;
     for (const node of [listen, next]) node.hidden = !solved;
+    clearTimeout(applause);
+    next.disabled = solved;
+    if (solved) applause = setTimeout(() => { next.disabled = false; }, APPLAUSE_MS);
   }
 
   function showPicture(shown: Picture): void {

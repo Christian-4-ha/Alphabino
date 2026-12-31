@@ -120,8 +120,9 @@ export function createWritingGame(setup: GameSetup): WritingGame {
   let solved: boolean;
   /** Hints that are given only once per task. */
   let hints: Set<Reaction>;
-  /** How often "Fertig" was wrong along the dashes, and the last stroke at that time. */
+  /** How often "Fertig" was wrong along the dashes. */
   let tries: number;
+  /** The last stroke at the last "Fertig". Without a new one another tap is only impatient. */
   let triedWith: Strokes[number] | undefined;
   /** How many pictures the child has gone on. */
   let turned: number;
@@ -148,8 +149,9 @@ export function createWritingGame(setup: GameSetup): WritingGame {
     const verdict = verdictOf(task, strokes);
     if (verdict === 'fits') return 'right';
     const hint = hintFor(task, strokes, verdict);
-    if (hint && !hints.has(hint)) {
+    if (hint && (!hints.has(hint) || strokes.at(-1) === triedWith)) {
       hints.add(hint);
+      triedWith = strokes.at(-1);
       return hint;
     }
     hasMissed = true;
