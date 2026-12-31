@@ -34,7 +34,14 @@ export function openDatabase(): Promise<IDBPDatabase<Schema>> {
     if (database === opening) database = undefined;
   };
   const opening = openDB<Schema>(NAME, VERSION, {
-    upgrade(db, oldVersion) {
+    /**
+     * All of it happens in one transaction: if anything in here throws, the
+     * database stays as the older version left it. saved-states/ has one of
+     * each version to try it with.
+     */
+    upgrade(db, oldVersion, _newVersion, tx) {
+      // Whoever opens the database hears of a failure; this keeps the abort from being reported again.
+      tx.done.catch(() => {});
       if (oldVersion < 1) {
         db.createObjectStore('profiles', { autoIncrement: true }).createIndex('id', 'id', { unique: true });
         db.createObjectStore('ownPictures', { autoIncrement: true }).createIndex('id', 'id', { unique: true });

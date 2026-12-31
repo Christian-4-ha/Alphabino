@@ -242,6 +242,20 @@ describe('connection', () => {
     });
     expect(await listProfiles()).toEqual([]);
   });
+
+  it('that failed while the database was being made leaves nothing half-done, and works the next time', async () => {
+    await new Promise((resolve) => { indexedDB.deleteDatabase('alphabino').onsuccess = resolve; });
+    const create = IDBDatabase.prototype.createObjectStore;
+    let count = 0;
+    const spy = vi.spyOn(IDBDatabase.prototype, 'createObjectStore').mockImplementation(function (this: IDBDatabase, ...args) {
+      if (++count === 3) throw new DOMException('full', 'QuotaExceededError');
+      return create.apply(this, args);
+    });
+    await expect(openDatabase()).rejects.toThrow();
+    spy.mockRestore();
+    await saveProfile(profile('a'));
+    expect(await listProfiles()).toEqual([profile('a')]);
+  });
 });
 
 describe('ids', () => {
