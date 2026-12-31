@@ -91,6 +91,10 @@ Einschalten unter „Einstellungen“ → „Bedienungshilfen“ → „VoiceOve
 
 Erst möglich, wenn eine neue Version veröffentlicht ist.
 
+- [ ] Vor dem Update unter „Einstellungen“ → „Sicherung“ eine Sicherung erstellen und in „Dateien“ ablegen. Aufschreiben,
+      wie viele Kinder, eigene Bilder und Aufnahmen es gibt.
 - [ ] Alphabino mit Internet öffnen und ein paar Aufgaben lösen: Das Spiel wird nicht unterbrochen.
 - [ ] Nach etwa einer Minute die App ganz schließen und neu öffnen: Die neue Version ist da, alle Daten auch.
+- [ ] Nach dem Update die eigenen Fotos und Aufnahmen prüfen: Fotos der Kinder auf der Startseite, eigene Bilder im Spiel,
+      dazu unter „Buchstaben“ jede eigene Aufnahme mit „Anhören“. Es fehlt nichts.
 - [ ] Aufschreiben, ob einmal Schließen gereicht hat.

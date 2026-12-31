@@ -71,6 +71,7 @@ Nötig ist Node.js 22 (ab 22.22.2), 24 (ab 24.15) oder 26 und neuer.
 | `npm run preview` | den gebauten Stand ansehen |
 | `npm run e2e` | Abläufe im Browser; vorher einmal `npx playwright install chromium` |
 | `E2E_WEBKIT=1 npm run e2e` | dasselbe zusätzlich mit WebKit, der Browserengine von Safari; vorher einmal `npx playwright install webkit` |
+| `STATE=1.3 npm run freeze` | vor einer Veröffentlichung den Speicherstand der Version einfrieren |
 | `npm run pictures` | Bilder aus Noto Emoji neu schreiben |
 | `npm run icons` | App-Symbole neu zeichnen |
 
@@ -85,7 +86,10 @@ eingestellt sein.
 Was kein Test ersetzen kann, steht in der [Checkliste für echte Geräte](docs/geraete-checkliste.md). Entwurf und Plan
 liegen in [`docs/superpowers`](docs/superpowers).
 
-Fotos und Aufnahmen gehören nie ins Repository, auch nicht für Tests.
+Was eine Version gespeichert oder gesichert hat, muss jede spätere vollständig laden. Dafür liegt von jeder veröffentlichten
+Version ein Speicherstand in [`saved-states`](saved-states/README.md), der nie geändert wird und den die Tests laden.
+
+Echte Fotos und Aufnahmen gehören nie ins Repository, auch nicht für Tests.
 
 ## Lizenzen von Bildern, Schrift und Lauten
 
