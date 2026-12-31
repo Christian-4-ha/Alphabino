@@ -4,8 +4,9 @@ import type { CaseMode } from '../../learning/case-mode';
 import type { Day } from '../../learning/statistics';
 import type { Answer, Course } from '../../learning/ways';
 import type { WritingVariant } from '../../learning/writing-variant';
-import { checkLetter, checkPair, checkTraced } from '../../writing/check';
+import { checkLetter, checkPair, checkTraced, isOtherLetter } from '../../writing/check';
 import type { Strokes, Verdict } from '../../writing/check';
+import type { Point } from '../../writing/path';
 import { createLesson } from '../lesson';
 import type { LessonSetup } from '../lesson';
 import { modelOf } from './model';
@@ -76,6 +77,39 @@ function verdictOf({ letter, forms: [form, other] }: WritingTask, strokes: Strok
   return other ? checkPair(strokes, letter).verdict : checkLetter(strokes, form!);
 }
 
+/** What a child may be told that has not written the letters yet. */
+function hintFor(task: WritingTask, strokes: Strokes, verdict: Verdict): 'unfinished' | 'size' | undefined {
+  if (isBeginning(task, strokes)) return 'unfinished';
+  if (verdict === 'otherCase') return 'size';
+  if (task.forms.length > 1 && checkPair(strokes, task.letter).found.length > 0) return 'unfinished';
+  // Parts of another letter can lie on this one, but whoever wrote it needs help.
+  return verdict === 'unfinished' && !isOtherLetter(strokes, task.forms) ? 'unfinished' : undefined;
+}
+
+/** How much larger or smaller than the model a beginning may be. An I is no large i without its dot. */
+const MOST_LARGER = 1.3;
+
+/**
+ * Whether `strokes` are the first ones of the letters asked, whatever else they
+ * could be. The check itself takes a single line for nothing in particular.
+ */
+function isBeginning({ model }: WritingTask, strokes: Strokes): boolean {
+  const boxOf = (points: readonly Point[]) => {
+    const [xs, ys] = [points.map(({ x }) => x), points.map(({ y }) => y)];
+    const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    return { x: (left + right) / 2, y: (top + bottom) / 2, size: Math.max(right - left, bottom - top) };
+  };
+  const ink = boxOf(strokes.flat());
+  return model.slice(1).some((_, i) => {
+    const first = model.slice(0, i + 1).map(({ points }) => points);
+    const box = boxOf(first.flat());
+    const scale = box.size / ink.size;
+    if (scale > MOST_LARGER || scale < 1 / MOST_LARGER) return false;
+    const placed = strokes.map((points) => points.map(({ x, y }) => ({ x: box.x + (x - ink.x) * scale, y: box.y + (y - ink.y) * scale })));
+    return checkTraced(placed, first) === 'fits';
+  });
+}
+
 export function createWritingGame(setup: GameSetup): WritingGame {
   const { variant, today } = setup;
   const { course, pick, learn, picturesOf } = createLesson(setup);
@@ -113,7 +147,7 @@ export function createWritingGame(setup: GameSetup): WritingGame {
   function finishFreely(strokes: Strokes): Reaction {
     const verdict = verdictOf(task, strokes);
     if (verdict === 'fits') return 'right';
-    const hint = verdict === 'unfinished' ? 'unfinished' : verdict === 'otherCase' ? 'size' : undefined;
+    const hint = hintFor(task, strokes, verdict);
     if (hint && !hints.has(hint)) {
       hints.add(hint);
       return hint;

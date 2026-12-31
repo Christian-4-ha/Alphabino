@@ -598,6 +598,10 @@ button.block:active {
   padding: 0.6rem;
 }
 
+.start-cards--two {
+  grid-template-rows: minmax(0, 24rem);
+}
+
 .start-card {
   position: relative;
   display: grid;
@@ -925,6 +929,218 @@ button.block:active {
   box-shadow: 0 0 0 var(--action-edge);
 }
 
+/* ---- Writing mode ---- */
+
+/* No finger on this screen scrolls or zooms, a hand beside the field least of all. */
+.writing {
+  touch-action: none;
+}
+
+.shown-picture,
+.writing-card {
+  position: relative;
+  min-width: 0;
+}
+
+.shown-picture img {
+  position: absolute;
+  inset: 9%;
+  width: 82%;
+  height: 82%;
+  object-fit: contain;
+}
+
+.shown-picture img.photo {
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+  object-fit: cover;
+  object-position: 50% 35%;
+  border-radius: calc(var(--radius-l) * 0.7);
+}
+
+.shown-picture.is-cheering {
+  animation: rejoice 0.5s 0.1s;
+}
+
+.field {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.field > *,
+.field-solution,
+.model {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.field > * {
+  pointer-events: none;
+}
+
+/* The lines are longer than any field; here they end a little before its edges. */
+.field__paper {
+  clip-path: inset(0 3%);
+}
+
+/* Where the letter belongs: a high strip for a capital, a low one for a small letter. */
+.band {
+  fill: #ffe9ae;
+}
+
+.field__ink {
+  color: var(--action);
+  transition: opacity 0.4s;
+}
+
+.field__ink.is-fading {
+  animation: fade-away 0.35s forwards;
+}
+
+/* What the child has written stays, behind the letter as it should be. */
+.field[data-closed] .field__ink {
+  opacity: 0.28;
+}
+
+.dashes {
+  fill: none;
+  stroke: #c9a98c;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 3.5 7;
+}
+
+.dashes.is-next {
+  stroke: var(--ink);
+  stroke-width: 4.4;
+}
+
+.dashes.is-done {
+  opacity: 0.45;
+}
+
+/* A dot: no length, but as large as the ink. */
+.dashes[d$='h0'] {
+  stroke-width: 9;
+  stroke-dasharray: none;
+}
+
+.guide__arrow {
+  fill: none;
+  stroke: var(--berry);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.guide__start {
+  fill: var(--berry);
+  stroke: var(--paper);
+  stroke-width: 1.5;
+  animation: beckon 1.4s ease-in-out infinite;
+}
+
+.sample-ink,
+.model__line {
+  fill: none;
+  stroke: var(--action);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.model {
+  border-radius: var(--radius-l);
+}
+
+.model svg {
+  width: 100%;
+  height: 100%;
+}
+
+.model__line {
+  stroke: var(--ink);
+  stroke-width: 11;
+  stroke-dasharray: 1 1;
+  animation: write 0.4s backwards;
+}
+
+.model__line--dot {
+  stroke-width: 13;
+  stroke-dasharray: none;
+  animation-name: appear;
+}
+
+.field__pencil {
+  display: none;
+}
+
+/* "Go on writing": a pencil that moves. */
+.field[data-hint='unfinished'] .field__pencil {
+  inset: 0.6rem 0.6rem auto auto;
+  display: grid;
+  place-items: center;
+  width: 3.8rem;
+  height: 3.8rem;
+  border-radius: 50%;
+  background: var(--sun);
+  color: var(--ink);
+}
+
+.field[data-hint='unfinished'] .field__pencil .icon {
+  animation: scribble 0.6s 3;
+}
+
+/* "Look how high": the strip lights up, and the sign below it as well. */
+.field[data-hint='size'] .band {
+  fill: var(--sun);
+  animation: light-up 0.6s 3;
+}
+
+.board__grid:has([data-hint='size']) .case-sign {
+  animation: hop 0.6s 2;
+}
+
+.field[data-hint='missed'] {
+  animation: wiggle 0.4s;
+}
+
+.case-sign {
+  --size: clamp(var(--tap), 11dvh, 6rem);
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.16em;
+  min-width: 0;
+  padding: 0 0.1em;
+  height: var(--size);
+  color: var(--ink);
+  font-size: calc(var(--size) * 0.72);
+  font-weight: 700;
+  line-height: var(--size);
+}
+
+/* The sign gives way, never a button. */
+.writing .tool {
+  flex: none;
+}
+
+.case-sign span {
+  opacity: 0.22;
+}
+
+.case-sign .is-asked {
+  opacity: 1;
+}
+
 /* On an iPhone height is precious: the way back goes to the side. */
 @media (max-height: 560px) {
   .start,
@@ -970,6 +1186,56 @@ button.block:active {
   40%,
   80% {
     transform: translateX(4%) rotate(3deg);
+  }
+}
+
+@keyframes write {
+  from {
+    stroke-dashoffset: 1;
+    /* Otherwise the round end would be there from the beginning. */
+    opacity: 0;
+  }
+  5% {
+    opacity: 1;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-away {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes beckon {
+  50% {
+    transform: scale(1.3);
+  }
+}
+
+@keyframes light-up {
+  50% {
+    fill: #ffe9ae;
+  }
+}
+
+@keyframes scribble {
+  25% {
+    transform: translate(-12%, 6%) rotate(-10deg);
+  }
+  75% {
+    transform: translate(12%, -6%) rotate(8deg);
+  }
+}
+
+@keyframes hop {
+  50% {
+    transform: translateY(-14%);
   }
 }
 

@@ -94,6 +94,38 @@ describe('a task without help', () => {
     expect(game.look(ink('E'))).toMatchObject({ isRight: false });
   });
 
+  it('knows the beginning of every letter, a little smaller or larger and anywhere', () => {
+    for (const letter of content.letters) {
+      for (const way of ['upper', 'lower'] as const) {
+        const form = way === 'upper' ? letter : letter.toLowerCase();
+        const whole = ink(form);
+        for (let count = 1; count < whole.length; count++) {
+          for (const size of [0.8, 1, 1.2]) {
+            const begun = moved(whole.slice(0, count), 0).map((points) => points.map(({ x, y }) => ({ x: x * size + 12, y: y * size - 6 })));
+            // An I without bars is one already.
+            const expected = form === 'I' ? /right|unfinished/ : /unfinished/;
+            expect(start(letter, way).finish(begun).reaction, `${form} ${count} ${size}`).toMatch(expected);
+          }
+        }
+      }
+    }
+    // Not everything that begins with a line.
+    expect(start('B', 'upper').finish(ink('T')).reaction).toBe('help');
+    expect(start('I', 'lower').finish(ink('I').slice(0, 1)).reaction).toBe('size');
+  });
+
+  it('does not call another letter unfinished, although parts of it would fit', () => {
+    for (const [asked, written] of [['B', 'S'], ['O', 'C'], ['E', 'S'], ['A', 'M']] as const) {
+      expect(start(asked, 'upper').finish(ink(written)).reaction, `${written} for ${asked}`).toBe('help');
+    }
+    expect(start('B', 'both').finish(ink('S')).reaction).toBe('help');
+    expect(start('B', 'both').finish(ink('b')).reaction).toBe('unfinished');
+    // But what is the beginning of the right one is.
+    for (const [asked, written] of [['E', 'F'], ['R', 'P'], ['Q', 'O'], ['G', 'C']] as const) {
+      expect(start(asked, 'upper').finish(ink(written)).reaction, `${written} for ${asked}`).toBe('unfinished');
+    }
+  });
+
   it('wants both letters if both are asked', () => {
     const game = start('E', 'both');
     expect(game.look(ink('E'))).toBeUndefined();

@@ -285,6 +285,13 @@ export function checkLetter(strokes: Strokes, form: string): Verdict {
   return drawing.isOnTheWayTo(form) ? 'unfinished' : 'no';
 }
 
+/** Whether `strokes` clearly are a letter other than those in `forms`. Changes nothing about what fits. */
+export function isOtherLetter(strokes: Strokes, forms: readonly string[]): boolean {
+  const drawing = new Drawing(strokes);
+  const asked = forms.map((form) => form.toLowerCase());
+  return FORMS.some((other) => !asked.includes(other.toLowerCase()) && drawing.isRather(other) && drawing.hasSizeOf(other));
+}
+
 /** How much larger, or higher up, the capital has to be than the small letter next to it. */
 const LARGER = 1.04;
 const HIGHER = 8;

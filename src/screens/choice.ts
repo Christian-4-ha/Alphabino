@@ -14,8 +14,8 @@ export interface Choice<T> {
   /** What the choice is for. Not to be seen, only for screen readers. */
   title: string;
   cards: ChoiceCard<T>[];
-  /** What was chosen last time, which is marked. */
-  last: T;
+  /** What was chosen last time, which is marked. Undefined if nothing was. */
+  last: T | undefined;
   /** The next screen after a tap on a card. */
   choose(value: T): Screen;
   /** Where the way back leads. */
@@ -33,7 +33,7 @@ export const choiceScreen = <T>({ title, cards, last, choose, back }: Choice<T>)
     el('header', { className: 'bar' },
       el('h1', { className: 'visually-hidden' }, title),
       iconButton('home', back.label, () => nav.go(back.screen))),
-    el('div', { className: 'start-cards' }, ...cards.map(({ value, name, picture }) => {
+    el('div', { className: `start-cards${cards.length > 2 ? '' : ' start-cards--two'}` }, ...cards.map(({ value, name, picture }) => {
       const card = button({ className: 'start-card block', onTap: () => nav.go(choose(value)) },
         drawing(picture), el('span', { className: 'start-card__name' }, name));
       if (value === last) {

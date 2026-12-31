@@ -4,6 +4,7 @@ import './styles.css';
 import './parents.css';
 import { createSpeaker } from './audio/speaker';
 import './modes/letters';
+import './modes/writing';
 import { startFrame } from './screens/frame';
 import { profilesScreen } from './screens/profiles';
 import { createRotateNotice } from './screens/rotate';

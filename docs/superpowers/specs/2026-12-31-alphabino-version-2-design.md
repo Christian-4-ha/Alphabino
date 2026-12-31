@@ -64,4 +64,12 @@ Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild
 - Gewertet wird nur die Form, großzügig; Richtung und Reihenfolge der Striche zählen nicht **[Du]**.
 - „Radieren“ leert das Feld. Lautsprecher und „Nächster“ wie in Modus 1.
 - Statistik und Lernstand getrennt nach Frei/Nachfahren und nach Schreibweise.
-- Vor dem Bau bekommt dieser Abschnitt einen eigenen Plan.
+- Zuerst fragt der Modus „Frei“ oder „Nachfahren“, dann nach der Schreibweise. Die letzte Wahl ist je Kind hervorgehoben. Die Variante steht im Feld `writingVariant` beim Kind und in der Sicherung; es fehlt, solange das Kind noch nicht gewählt hat. Die Schreibweise gilt für beide Modi gemeinsam [Bau].
+- **Groß oder klein:** Ein gelber Streifen zwischen den Schreiblinien zeigt, wie hoch der Buchstabe wird: hoch für groß, niedrig für klein, bei „Beides“ links hoch und rechts niedrig. Dazu stehen unter dem Feld immer „A“ und „a“, das verlangte kräftig, das andere blass. Beides sieht bei jedem Buchstaben gleich aus und verrät ihn nicht, auch nicht durch Ober- und Unterlängen [Bau].
+- Ein einzelner Buchstabe steht größer im Feld als in Modus 1, damit ein Finger Platz hat; das Feld selbst ist gleich groß [Bau].
+- **Pause:** Die App sieht 1 Sekunde nach dem Absetzen nach. Kann ein richtiger Buchstabe noch weitergehen (I bekommt Querstriche, C wird G, F wird E, oder es fehlen übliche Striche), wartet sie 1,8 Sekunden. Beim Nachfahren reichen 0,4 Sekunden, weil dort alle Striche bedeckt sein müssen [Bau].
+- **„Fertig“:** Leeres Feld: Der Knopf wackelt nur. Unfertig: Ein Stift winkt, einmal je Aufgabe ohne Folgen. Richtiger Buchstabe in der falschen Größe: Der Streifen leuchtet, das Feld wird leer, ebenfalls einmal ohne Folgen. Beim zweiten Mal und bei einem anderen Buchstaben kommt die gestrichelte Hilfe, und die Aufgabe zählt als falsch. Es gibt keinen Ton dazu [Bau].
+- **Nachfahren:** Startpunkt und Pfeile zeigt nur der nächste offene Strich. Falsch zählt die Aufgabe nur, wenn das Kind bei etwas deutlich anderem „Fertig“ sagt oder dreimal vergeblich. Unfertiges „Fertig“ und „Radieren“ zählen nicht [Bau].
+- Niemand bleibt hängen: Nach dem dritten vergeblichen „Fertig“ an den gestrichelten Linien zeigt die App den Buchstaben, und es geht weiter; das zählt als falsch [Bau].
+- Nach der Lösung bleibt die Schrift des Kindes blass hinter dem Musterbuchstaben stehen. Tippen auf den Buchstaben sagt den Laut, der Pfeil unter dem Bild zeigt weitere Bilder [Bau].
+- Es schreibt immer nur ein Finger. Wer nur aufliegt, schreibt nicht; ein Stift geht der Hand vor, und vier Sekunden nach dem Stift zählen Berührungen nicht. Bricht das System einen Strich ab, verschwindet er ganz [Bau].
