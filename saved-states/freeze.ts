@@ -152,7 +152,8 @@ async function playWriting(page: Page, name: string, tasks: string, variant: 'Fr
     if (task === '-') {
       await write(page, strokesOf(letter === 'X' ? 'O' : 'X'));
       await button(page, 'Fertig').tap();
-      await expect(page.locator('.field .dashes').first()).toBeVisible();
+      // Not "visible": to a browser a level line has no height.
+      await expect(page.locator('.field .dashes')).not.toHaveCount(0);
       await settled();
     }
     await write(page, strokesOf(...forms));
