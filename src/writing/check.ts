@@ -72,6 +72,17 @@ const WOULD_BE_DOTTED = 'IlJ';
 const RING_AND_STEM = 'Qabdgpq';
 const CLOSED = 0.25;
 
+/**
+ * Two legs that wobble are close to an A, for the check knows several heights
+ * for its bar. So something has to be there where only the bar can be: on the
+ * way from the tip to the middle between the feet, this far down at least.
+ */
+const HIGHEST_BAR = 0.34;
+/** How near the bar has to come to that way, in sizes of the letter. */
+const REACH_OF_BAR = 0.02;
+/** The cosine of the angle from which on it runs across that way. */
+const ACROSS = 0.5;
+
 interface Template {
   form: string;
   /** Without the dot. */
@@ -174,6 +185,24 @@ function withoutSmears(lines: Strokes): Strokes {
   });
 }
 
+/** Whether anything lies between two legs, as the bar of the A does. */
+function hasBar(lines: Strokes, size: number): boolean {
+  const parts = lines.map((line) => evenly(line, Math.ceil(lengthOf(line) / 2)));
+  const [points, directions] = [parts.flat(), parts.flatMap((part) => directionsAt(part, 2))];
+  /** The point farthest in one direction. */
+  const farthest = (x: number, y: number): Point => points.reduce((best, point) => (x * point.x + y * point.y > x * best.x + y * best.y ? point : best));
+  const [tip, left, right] = [farthest(0, -1), farthest(-1, 1), farthest(1, 1)];
+  const [dx, dy] = [(left.x + right.x) / 2 - tip.x, (left.y + right.y) / 2 - tip.y];
+  const length = Math.hypot(dx, dy) || 1;
+  return points.some(({ x, y }, i) => {
+    // Legs that cross each other are none.
+    if (Math.abs(directions[i]!.x * dx + directions[i]!.y * dy) > ACROSS * length) return false;
+    const along = ((x - tip.x) * dx + (y - tip.y) * dy) / length ** 2;
+    const beside = Math.abs((x - tip.x) * dy - (y - tip.y) * dx) / length;
+    return along >= HIGHEST_BAR && along <= 1 && beside <= REACH_OF_BAR * size;
+  });
+}
+
 /** A drawing that can be asked about several letters. */
 class Drawing {
   private readonly lines: Strokes;
@@ -214,6 +243,7 @@ class Drawing {
     const match = this.match(form, HOPELESS + MOST_COST);
     if (!match || match.cost > MOST_COST || match.gap > MOST_GAP || match.excess > (PLAIN_LINES.includes(form) ? MOST_BESIDE_LINE : MOST_EXCESS)) return false;
     if (this.isScribbled(form) || (this.isRing && RING_AND_STEM.includes(form))) return false;
+    if (form === 'A' && !hasBar(this.lines, extentOf(this.box))) return false;
     if (PLAIN_LINES.includes(form) && this.height < LOWEST_LINE) return false;
     return !(WOULD_BE_DOTTED.includes(form) && this.dot?.isApart);
   }
@@ -377,6 +407,9 @@ interface Step {
   isEnd: boolean;
 }
 
+/** How many steps with a direction `strokes` have. */
+const countOf = (strokes: Strokes): number => strokes.map(lengthOf).reduce((sum, length) => sum + (length < STEP ? 0 : Math.ceil(length / STEP)), 0);
+
 /** `strokes` in steps of about `STEP`. */
 function steps(strokes: Strokes): Step[] {
   return strokes.filter((stroke) => stroke.length > 0).flatMap((stroke): Step[] => {
@@ -432,18 +465,20 @@ function isFollowed(path: Step[], ink: Step[]): boolean {
 export function checkTraced(strokes: Strokes, dashed: Strokes): Exclude<Verdict, 'otherCase'> {
   const path = steps(dashed);
   if (path.length === 0) throw new Error('No dashed lines to compare with');
+  // First of all, for the work below grows with the amount of ink.
+  if (countOf(strokes) > MOST_ROUNDS * countOf(dashed)) return 'no';
   const written = steps(strokes);
   if (written.length === 0) return 'unfinished';
   const ink = shifted(written, path);
   const [inkLines, pathLines] = [ink, path].map((all) => all.filter(({ direction }) => direction)) as [Step[], Step[]];
   const onDashes = inkLines.filter((step) => follows(step, pathLines)).length;
-  if (onDashes < LEAST_ON_DASHES * inkLines.length || inkLines.length > MOST_ROUNDS * pathLines.length) return 'no';
+  if (onDashes < LEAST_ON_DASHES * inkLines.length) return 'no';
   return isFollowed(path, ink) ? 'fits' : 'unfinished';
 }
 
-/** Which of the `dashed` lines are followed everywhere already, whatever else there is. */
+/** Which of the `dashed` lines are followed everywhere already, whatever else there is. Looks only at as much ink as `checkTraced` allows. */
 export function tracedLines(strokes: Strokes, dashed: Strokes): boolean[] {
-  const written = steps(strokes);
+  const written = steps(strokes).slice(0, Math.ceil(MOST_ROUNDS * countOf(dashed)) + dashed.length);
   const ink = written.length > 0 ? shifted(written, steps(dashed)) : [];
   return dashed.map((line) => isFollowed(steps([line]), ink));
 }

@@ -451,6 +451,16 @@ describe('checking a traced letter', () => {
     expect(checkTraced(again(3), dashed('S'))).toBe('no');
   });
 
+  it('does little work for scribbling without end', () => {
+    // As much as an hour of it, on top of a letter that is there already.
+    const endless = [...dashed('E'), Array.from({ length: 40_000 }, (_, i) => ({ x: 30 + 25 * Math.sin(i / 3), y: -35 + 35 * Math.sin(i / 41) }))];
+    const begin = performance.now();
+    expect(checkTraced(endless, dashed('E'))).toBe('no');
+    // What was finished before stays so.
+    expect(tracedLines(endless, dashed('E'))).toEqual([true, true, true, true]);
+    expect(performance.now() - begin).toBeLessThan(400);
+  });
+
   it('wants a line to its end, and near its place', () => {
     const l = [line('M20 -76L20 0')];
     const upTo = (y: number): Ink => [line(`M20 -76L20 ${y}`)];
