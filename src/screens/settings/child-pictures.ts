@@ -10,13 +10,21 @@ import type { Page } from './page';
 import { card, hint, note, thumb } from './parts';
 import { keepStored } from './stored-state';
 
+interface View {
+  visible: LetterPicture[];
+  chosen: LetterPicture;
+  /** What the child gets without a choice of its own. */
+  general: LetterPicture;
+  isOwnChoice: boolean;
+}
+
 /** What a child sees of a letter. */
-function pictureFor({ letter, pictures }: LetterSettings, child: Profile): { chosen: LetterPicture; general: LetterPicture; isOwnChoice: boolean } {
-  const general = pictures.find((p) => p.isStandard)!;
+function pictureFor({ letter, generalStandard, pictures }: LetterSettings, child: Profile): View {
   const wanted = child.standardOverrides[letter];
-  const visible = pictures.filter((p) => !p.isHidden);
+  const visible = pictures.filter((p) => p.seenBy.includes(child.id));
+  const general = standardOf(visible, generalStandard);
   const chosen = standardOf([general, ...visible], wanted);
-  return { chosen, general, isOwnChoice: chosen.id === wanted };
+  return { visible, chosen, general, isOwnChoice: chosen.id === wanted };
 }
 
 const withChoice = (child: Profile, letter: Letter, id: string | undefined): Profile => {
@@ -40,8 +48,8 @@ export function childPictures({ root }: Page, first: Profile, all: LetterSetting
   }
 
   function choose(settings: LetterSettings): void {
-    const { letter, pictures } = settings;
-    const { chosen, general, isOwnChoice } = pictureFor(settings, state.current);
+    const { letter } = settings;
+    const { visible, chosen, general, isOwnChoice } = pictureFor(settings, state.current);
     const problem = note();
 
     async function save(id: string | undefined): Promise<void> {
@@ -57,7 +65,6 @@ export function childPictures({ root }: Page, first: Profile, all: LetterSetting
       return node;
     }
 
-    const visible = pictures.filter((p) => !p.isHidden);
     const dialog = openDialog(root, {
       title: `Bild für ${letter}`,
       className: 'dialog--wide',

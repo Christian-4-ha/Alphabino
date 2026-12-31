@@ -2,12 +2,15 @@ import { getContent } from '../../content';
 import type { Letter } from '../../content';
 import { loadLetterSettings } from '../../storage/pictures';
 import type { LetterPicture, LetterSettings } from '../../storage/pictures';
+import { listProfiles } from '../../storage/profiles';
+import type { Profile } from '../../storage/profiles';
 import { el } from '../dom';
 import type { Screen } from '../frame';
 import { icon } from '../icons';
 import { answerInTime, troubleMessage } from '../trouble';
+import { audienceText, standardText } from './audience-texts';
 import { lettersScreen } from './letters';
-import { ownPictureScreen } from './own-picture-form';
+import { newPictureScreen } from './own-picture-form';
 import { settingsPage } from './page';
 import type { Page } from './page';
 import { backButton, card, entry, hint, note, textButton, thumb } from './parts';
@@ -22,8 +25,8 @@ export async function readLetter(letter: Letter): Promise<LetterSettings> {
 /** The sound of a letter and all its pictures. */
 export const letterScreen = (letter: Letter): Screen => settingsPage('letters', (page) => {
   page.content.append(backButton('Alle Buchstaben', () => page.nav.go(lettersScreen(letter))));
-  answerInTime(readLetter(letter)).then(
-    (stored) => showLetter(page, stored),
+  answerInTime(Promise.all([readLetter(letter), listProfiles()])).then(
+    ([stored, children]) => showLetter(page, stored, children),
     () => page.content.append(troubleMessage()),
   );
 });
@@ -38,7 +41,7 @@ function instruction(letter: Letter): string {
   return `Sprich den Laut, nicht den Namen: „${sound}“${like}, nicht „${name}“.${isShort ? ' Ganz kurz, ohne „e“ dahinter.' : ''}`;
 }
 
-function showLetter(page: Page, first: LetterSettings): void {
+function showLetter(page: Page, first: LetterSettings, children: Profile[]): void {
   const { letter } = first;
   const { content, nav } = page;
   const problem = note();
@@ -73,16 +76,19 @@ function showLetter(page: Page, first: LetterSettings): void {
     card('pictures-title', 'Bilder',
       [],
       el('ul', { className: 'entries', role: 'list' }, ...first.pictures.map((picture) => entry(
-        thumb(picture.image), picture.word, summaryOf(picture), () => nav.go(pictureScreen(letter, picture.id)),
+        thumb(picture.image), picture.word, summaryOf(picture, children), () => nav.go(pictureScreen(letter, picture.id)),
       ))),
-      textButton('plus', 'Eigenes Bild hinzufügen', () => nav.go(ownPictureScreen(letter)))),
+      textButton('plus', 'Eigenes Bild hinzufügen', () => nav.go(newPictureScreen(letter, { children, ownChoices: first.ownChoices })))),
   );
 }
 
-function summaryOf({ isStandard, isHidden, isOwn, recording }: LetterPicture): (Node | string)[] {
+function summaryOf(picture: LetterPicture, children: Profile[]): (Node | string)[] {
+  const { isHidden, isOwn, audience, recording } = picture;
+  const standard = standardText(picture, children);
   const parts = [
-    isStandard && 'Standardbild', isHidden && 'Ausgeblendet', isOwn && 'Eigenes Foto', recording !== null && 'Eigene Aufnahme',
+    standard, isHidden && 'Ausgeblendet', isOwn && audienceText(audience, children),
+    recording !== null && 'Eigene Aufnahme',
   ];
-  const text = parts.filter((part) => part !== false).join(' · ') || 'Im Spiel zu sehen';
-  return isStandard ? [icon('star'), text] : isHidden ? [icon('off'), text] : [text];
+  const text = parts.filter(Boolean).join('\u00a0· ') || 'Im Spiel zu sehen';
+  return standard ? [icon('star'), text] : isHidden ? [icon('off'), text] : [text];
 }

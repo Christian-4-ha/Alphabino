@@ -39,9 +39,11 @@ export const childScreen = (id: string): Screen => settingsPage('children', (pag
 function showChild(page: Page, child: Profile, progress: Progress | undefined, letters: LetterSettings[]): void {
   const { content, root, nav } = page;
   async function remove(): Promise<void> {
+    const hasPictures = letters.some(({ pictures }) => pictures.some((p) => p.audience !== 'all' && p.audience.includes(child.id)));
+    const kept = hasPictures ? ` Die eigenen Bilder für ${child.name} bleiben unter „Buchstaben“ erhalten.` : '';
     const isDeleted = await askToConfirm(root, {
       title: `${child.name} löschen?`,
-      text: `Auch der Lernstand von ${child.name} geht verloren. Das lässt sich nicht rückgängig machen.`,
+      text: `Auch der Lernstand von ${child.name} geht verloren. Das lässt sich nicht rückgängig machen.${kept}`,
       confirm: 'Löschen',
       act: () => deleteProfile(child.id),
     });

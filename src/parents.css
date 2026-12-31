@@ -648,6 +648,25 @@
   text-align: left;
 }
 
+.letter-tile__pictures {
+  display: flex;
+}
+
+/* Different ones for different children. */
+.letter-tile__pictures:has(.thumb + .thumb) {
+  align-items: center;
+  height: 3rem;
+}
+
+.letter-tile__pictures:has(.thumb + .thumb) .thumb {
+  width: 2.2rem;
+}
+
+.letter-tile__pictures .thumb + .thumb {
+  margin-left: -0.4rem;
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
 .letter-tile__sound {
   grid-column: 1 / -1;
   display: flex;
@@ -742,22 +761,217 @@
   stroke-width: 1.6;
 }
 
+/* What does not fit on a small screen scrolls; the button below stays in view. */
+.own-picture {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.own-picture .stage {
+  grid-template-rows: minmax(0, 1fr);
+  place-content: stretch center;
+}
+
+.own-picture .own-form {
+  height: 100%;
+  grid-template-rows: minmax(0, 1fr);
+}
+
 .own-form__fields {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-s);
+  max-height: 100%;
 }
 
-/* Room for two lines, so that nothing moves while one is typing. */
-.own-form__notes {
-  min-height: 2.6em;
+.own-form__fields .problem,
+.own-form__fields .action {
+  flex: none;
 }
 
-.own-form__notes .problem {
+.own-form__scroll {
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-s);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  /* Room for the rings around what has the focus. */
+  margin: -8px;
+  padding: 8px;
+}
+
+.own-form__fields .problem {
   min-height: 0;
 }
 
 .own-form__warning {
   overflow-wrap: anywhere;
+}
+
+.own-form__warning:empty,
+.own-form__replaced:empty {
+  position: absolute;
+}
+
+@media (min-height: 561px) {
+  .own-form {
+    grid-template-columns: auto minmax(0, 25rem);
+  }
+
+  /* Room for two lines, so that nothing moves while one is typing. */
+  .own-form__warning,
+  .own-form__warning:empty {
+    position: static;
+    min-height: 2.6em;
+  }
+
+  .own-form__fields .problem {
+    min-height: 2.6em;
+  }
+}
+
+/* ---- For whom a picture is ---- */
+
+.who-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.who-choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  min-height: max(52px, 3rem);
+  padding: 0.2rem 0.9rem 0.2rem 0.5rem;
+  border: 2px solid color-mix(in srgb, var(--ink-soft) 70%, transparent);
+  border-radius: var(--radius-s);
+  background: var(--paper);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.who-choice span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.who-choice input {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.who-choice .avatar {
+  flex: none;
+  width: 2.3rem;
+}
+
+.who-choice .avatar--photo {
+  border-radius: 0.6rem;
+}
+
+.who-choice > .icon {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+.who-choice > .icon:last-child {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.4rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0.2rem;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+  background: var(--action);
+  color: var(--paper);
+  stroke-width: 4;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.who-choice:has(:checked) {
+  border-color: var(--action);
+  background: color-mix(in srgb, var(--action) 16%, var(--paper));
+  box-shadow: inset 0 0 0 1px var(--action);
+}
+
+.who-choice:has(:checked) > .icon:last-child {
+  visibility: visible;
+}
+
+.who-choice:has(:focus-visible) {
+  outline: 4px solid var(--ink);
+  outline-offset: 3px;
+}
+
+/* So that two children and "Alle Kinder" stand in one line. */
+@media (max-height: 560px) {
+  .who-choices {
+    gap: 0.5rem;
+  }
+
+  .who-choice {
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem 0.2rem 0.4rem;
+  }
+
+  .who-choice .avatar {
+    width: 2rem;
+  }
+
+  .who-choice > .icon:not(:last-child) {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+}
+
+.old-pictures__thumbs {
+  display: flex;
+  gap: 0.5rem;
+  overflow: hidden;
+}
+
+/* Room for two lines, so that the buttons stay where they are. */
+.old-pictures__outcome {
+  min-height: 2.6em;
+  font-weight: 700;
+}
+
+@media (max-height: 560px) {
+  .old-pictures__thumbs .thumb {
+    width: 2.4rem;
+  }
+
+  .old-pictures__outcome {
+    min-height: 0;
+  }
+}
+
+.news {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+}
+
+.news:focus {
+  outline: none;
+}
+
+.news .icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  color: var(--action);
 }
 
 /* Only laid out to be measured. */
