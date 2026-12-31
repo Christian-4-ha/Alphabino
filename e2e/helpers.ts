@@ -104,6 +104,15 @@ export async function openSettings(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Kinder', exact: true })).toBeVisible();
 }
 
+/** The card of the last choice, on the screen before a game. */
+export const lastChoice = (page: Page): Locator => page.locator('.start-card[aria-current="true"]');
+
+/** From the menu into the game, with the last choice of the child. */
+export async function openMode(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Buchstaben lernen', exact: true }).tap();
+  await lastChoice(page).tap();
+}
+
 /** Replaces the device voice; what it is told to do ends up in `speechLog`. Speech takes `ms`. */
 export async function fakeVoice(page: Page, ms = 50): Promise<void> {
   await page.addInitScript((duration) => {

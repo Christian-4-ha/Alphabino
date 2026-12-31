@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page, Route } from '@playwright/test';
-import { addNotch, child, expectFits, expectTapSize, fakeSounds, fakeVoice, lettersOf, sizes, speechLog, store } from './helpers';
+import { addNotch, child, expectFits, expectTapSize, fakeSounds, fakeVoice, lettersOf, openMode, sizes, speechLog, store } from './helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
 
@@ -42,7 +42,7 @@ async function openLetters(page: Page, active: string[], over: object = {}): Pro
 async function enter(page: Page): Promise<void> {
   await visit(page);
   await button(page, 'Willi').tap();
-  await button(page, 'Buchstaben lernen').tap();
+  await openMode(page);
   await expect(letterCard(page)).toBeVisible();
 }
 
@@ -375,7 +375,7 @@ test.describe('the switches for capital and small letters', () => {
     await expect.poll(async () => (await storedChild(page)).caseMode).toBe('lower');
     await settled(page);
     expect((await storedChild(page)).caseMode).toBe('lower');
-    await button(page, 'Buchstaben lernen').tap();
+    await openMode(page);
     await expectForms(page, 'w');
     await enter(page);
     await expectForms(page, 'w');
@@ -398,7 +398,7 @@ test.describe('the switches for capital and small letters', () => {
       tap('Großbuchstaben');
       tap('Zum Menü');
     });
-    await button(page, 'Buchstaben lernen').tap();
+    await openMode(page);
     await expectForms(page, 'w');
     await enter(page);
     await expectForms(page, 'w');
@@ -419,7 +419,7 @@ test.describe('the switches for capital and small letters', () => {
     await capital(page).tap();
     await expectForms(page, 'w');
     await button(page, 'Zum Menü').tap();
-    await button(page, 'Buchstaben lernen').tap();
+    await openMode(page);
     await expectForms(page, 'w');
   });
 
@@ -644,7 +644,7 @@ test('a task that is left or reloaded before it is solved does not count', async
   const wrong = async () => pick(page, (await wordsOf(page)).find((word) => word !== 'Wal')!).tap();
   await wrong();
   await button(page, 'Zum Menü').tap();
-  await button(page, 'Buchstaben lernen').tap();
+  await openMode(page);
   await settled(page);
   await wrong();
   await enter(page);
@@ -703,7 +703,7 @@ test('a storage that cannot be read shows parents a message, and the progress st
       return get.call(this, key);
     };
   });
-  await button(page, 'Buchstaben lernen').tap();
+  await openMode(page);
   await expect(page.getByRole('alert')).toContainText('gespeicherten Daten');
   await expectFits(page);
   await page.setViewportSize(sizes['kleines iPhone quer']);
@@ -793,7 +793,7 @@ test.describe('own photos', () => {
     });
     await visit(page);
     await button(page, 'Willi').tap();
-    await button(page, 'Buchstaben lernen').tap();
+    await openMode(page);
     await expect(letterCard(page)).toBeVisible({ timeout: 4_000 });
     await expect(pick(page, 'W3')).toBeVisible();
     expect(await page.locator('.pick img').evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);

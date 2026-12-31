@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test as base } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { build } from 'vite';
-import { child, expectFits, lettersOf, openSettings, sizes, store } from './helpers';
+import { child, expectFits, lettersOf, openMode, openSettings, sizes, store } from './helpers';
 import { button, openSection } from './settings-helpers';
 import { serve } from './static-server';
 import type { StaticServer } from './static-server';
@@ -99,7 +99,7 @@ test('works without a network after the first visit', async ({ page, server }) =
 
   await page.reload();
   await button(page, 'Willi').tap();
-  await button(page, 'Buchstaben lernen').tap();
+  await openMode(page);
   await expect(page.locator('.pick')).toHaveCount(4);
   expect(await page.locator('.pick img').evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
   expect(await loadedFonts(page)).toContain('700');
@@ -141,7 +141,7 @@ test('the sounds of the letters are played without a network', async ({ page, se
   await server.stop();
   await page.reload();
   await button(page, 'Willi').tap();
-  await button(page, 'Buchstaben lernen').tap();
+  await openMode(page);
   await button(page, 'Buchstaben anhören').tap();
   await expect.poll(async () => (await seen()).sources.length).toBe(1);
   expect(await lettersOf(page, (await seen()).sources[0])).toBe('S');
@@ -198,7 +198,7 @@ test.describe('a new version', () => {
     await expect(button(page, 'Willi')).toBeVisible();
     expect(await version(page)).toBeNull();
     await button(page, 'Willi').tap();
-    await button(page, 'Buchstaben lernen').tap();
+    await openMode(page);
     await expect(page.locator('.pick')).toHaveCount(4);
     expect(await page.locator('.pick img').evaluateAll((all) => all.every((img) => (img as HTMLImageElement).naturalWidth > 0))).toBe(true);
 

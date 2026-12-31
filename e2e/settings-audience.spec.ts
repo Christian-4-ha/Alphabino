@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { addNotch, child, expectTapSize, openSettings, sizes, store } from './helpers';
+import { addNotch, child, expectTapSize, openMode, openSettings, sizes, store } from './helpers';
 import {
   blockStorage, button, dialog, drawPhoto, expectReadable, failWrites, openLetter, openPicture, openSection, read, row, start, targets,
 } from './settings-helpers';
@@ -57,7 +57,7 @@ async function startWithOld(page: Page, words: string[], children: object[] = tw
 async function expectAsked(page: Page, name: string, word: string): Promise<void> {
   await page.goto('./');
   await button(page, name).tap();
-  await button(page, 'Buchstaben lernen').tap();
+  await openMode(page);
   await expect(page.locator('.picks').getByRole('button', { name: word, exact: true })).toBeVisible();
 }
 

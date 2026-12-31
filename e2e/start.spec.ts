@@ -189,14 +189,13 @@ test('a new screen takes the focus without a visible ring, and the menu has a he
 });
 
 test('a tapped mode opens and says its name, uninterrupted by the change', async ({ page }) => {
-  // It must not end by itself here: right after it the game says its first letter, which begins with a cancel.
+  // It must not end by itself here, so that whatever would cut it off is noticed.
   await fakeVoice(page, 60_000);
   await createFirstChild(page, 'Willi');
   await page.getByRole('button', { name: 'Willi' }).tap();
   await page.getByRole('button', { name: 'Buchstaben lernen' }).tap();
   await expect(page.getByRole('button', { name: 'Zum Menü' })).toBeVisible();
-  // The first task is there: now the game would cut it off, if it did.
-  await expect(page.getByRole('img', { name: /^Buchstabe / })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gemischt' })).toBeVisible();
   const log = await speechLog(page);
   expect(log).toContain('unlock');
   expect(log.at(-1)).toBe('say Buchstaben lernen');

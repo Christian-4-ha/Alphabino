@@ -61,12 +61,14 @@ const wiggleNode = (node: HTMLElement | undefined): void => {
   setTimeout(() => node?.classList.remove('is-wiggling'), WIGGLE_MS);
 };
 
-export function createBoard(images: Images, taps: BoardTaps): Board {
+/** Without `hasSwitches` nobody can choose between capital and small letters. */
+export function createBoard(images: Images, taps: BoardTaps, hasSwitches = true): Board {
   // A shortcut only: the speaker below it does the same and can be reached by everybody.
   const letter = el('div', { className: 'letter-card block', role: 'img', onclick: taps.onLetter });
   const formSwitch = (form: LetterForm, text: string, label: string) =>
     button({ className: 'tool tool--form', label, onTap: () => taps.onForm(form) }, text);
   const switches = { upper: formSwitch('upper', 'A', 'Großbuchstaben'), lower: formSwitch('lower', 'a', 'Kleinbuchstaben') };
+  for (const form of Object.values(switches)) form.hidden = !hasSwitches;
 
   const options = el('div', { className: 'picks' });
   const solution = el('div', { className: 'solution', hidden: true });

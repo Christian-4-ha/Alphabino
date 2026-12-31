@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { child, enterResult, expectFits, expectTapSize, factors, sizes, store } from './helpers';
+import { child, enterResult, expectFits, expectTapSize, factors, openMode, sizes, store } from './helpers';
 import {
   blockStorage, button, dialog, drawPhoto, expectReadable, failWrites, openLetter, openPicture, openSection, profiles, read, row,
   start, storedImages, targets,
@@ -42,7 +42,7 @@ async function addWilli(page: Page, asStandard = true): Promise<void> {
 async function play(page: Page, name = 'Willi'): Promise<void> {
   await button(page, 'Fertig').tap();
   await button(page, name).tap();
-  await button(page, 'Buchstaben lernen').tap();
+  await openMode(page);
 }
 const pick = (page: Page, name: string): Locator => page.locator('.picks').getByRole('button', { name, exact: true });
 
@@ -368,7 +368,7 @@ test.describe('pictures of one child', () => {
     await button(page, 'Zum Menü').tap();
     await page.getByRole('button', { name: /Kind wechseln/ }).tap();
     await button(page, 'Frieda').tap();
-    await button(page, 'Buchstaben lernen').tap();
+    await openMode(page);
     await expect(pick(page, 'Wal')).toBeVisible();
 
     await page.goto('./');

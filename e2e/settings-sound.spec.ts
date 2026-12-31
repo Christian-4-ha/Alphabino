@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { child, expectTapSize, fakeVoice, lettersOf, openSettings, sizes, speechLog, store } from './helpers';
+import { child, expectTapSize, fakeVoice, lettersOf, openMode, openSettings, sizes, speechLog, store } from './helpers';
 import {
   blockStorage, button, dialog, expectReadable, failWrites, openLetter, openPicture, openSection, read, row, start, targets,
 } from './settings-helpers';
@@ -60,7 +60,7 @@ async function lastBundled(page: Page): Promise<string> {
 async function play(page: Page): Promise<void> {
   await button(page, 'Fertig').tap();
   await button(page, 'Willi').tap();
-  await button(page, 'Buchstaben lernen').tap();
+  await openMode(page);
 }
 
 async function record(page: Page, ms = 700): Promise<void> {
@@ -161,7 +161,7 @@ test.describe('recordings', () => {
     await expect(row(page, 'Wal')).toContainText('Eigene Aufnahme');
     await button(page, 'Fertig').tap();
     await button(page, 'Willi').tap();
-    await button(page, 'Buchstaben lernen').tap();
+    await openMode(page);
     await page.locator('.picks').getByRole('button', { name: 'Wal', exact: true }).tap();
     await expect.poll(() => played(page)).toBe(2);
   });

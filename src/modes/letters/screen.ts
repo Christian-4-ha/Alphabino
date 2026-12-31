@@ -1,7 +1,7 @@
 import { letterSounds } from '../../audio/letter-sounds';
 import { getContent } from '../../content';
-import { toggled, withChoice } from '../../learning/case-mode';
-import type { LetterForm } from '../../learning/case-mode';
+import { choiceOf, offeredBy, toggled, withChoice } from '../../learning/case-mode';
+import type { CaseMode, LetterForm } from '../../learning/case-mode';
 import { dayOf } from '../../learning/statistics';
 import { el } from '../../screens/dom';
 import type { Nav, Screen } from '../../screens/frame';
@@ -36,7 +36,7 @@ async function load(child: Profile, images: Images): Promise<{ game: Game; libra
   const [library, ways] = await answerInTime(Promise.all([loadLibrary(child, content), loadWays(child.id, { modeId: MODE_ID })]));
   await letterFontReady();
   const game = createGame({
-    content, library, ways, active: child.active, offered: () => [child.caseMode],
+    content, library, ways, active: child.active, offered: () => offeredBy(choiceOf(child)),
     today: () => dayOf(new Date()), random: Math.random, isBroken: images.isBroken,
   });
   return { game, library };
@@ -84,6 +84,9 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
   /** The switch tapped last takes no second tap for a moment, everything else does. */
   let resting: LetterForm | null = null;
   let restTimer: ReturnType<typeof setTimeout>;
+
+  /** How the letter is to be seen. "Mixed" stays for the whole game, because it has no switches. */
+  const seen = (): CaseMode => (child.isMixed ? game.way : child.caseMode);
 
   function beginChange(): void {
     isChanging = true;
@@ -133,7 +136,7 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
     },
     onPick: onTap((picture) => {
       beginChange();
-      const answer = game.choose(picture, child.caseMode);
+      const answer = game.choose(picture, seen());
       if (answer) {
         // Playing on matters more than this one answer, which is tried again with the next one.
         save(answer).catch((error: unknown) => console.error('Progress not saved', error));
@@ -161,7 +164,7 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
       game.next();
       void showTask(NEXT_LIMIT_MS);
     }),
-  });
+  }, !child.isMixed);
 
   async function nameOptions(): Promise<void> {
     const mine = turn;
@@ -183,7 +186,7 @@ function play(root: HTMLElement, nav: Nav, game: Game, images: Images, child: Pr
       await images.ready(game.task.options, imageLimitMs);
     }
     if (turn !== mine) return;
-    board.showTask(game.task, child.caseMode);
+    board.showTask(game.task, seen());
     if (!board.element.isConnected) root.append(board.element);
     endChangeSoon();
     // Ahead of the arrow.

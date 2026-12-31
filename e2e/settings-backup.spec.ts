@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Download, Page } from '@playwright/test';
-import { child, expectTapSize, openSettings, sizes, store } from './helpers';
+import { child, expectTapSize, openMode, openSettings, sizes, store } from './helpers';
 import {
   blockStorage, button, dialog, drawPhoto, expectReadable, failWrites, openSection, profiles, read, start, storedImages, targets,
 } from './settings-helpers';
@@ -291,7 +291,7 @@ test.describe('restoring', () => {
     const other = await context.newPage();
     await other.goto('./');
     await button(other, 'Ada').tap();
-    await button(other, 'Buchstaben lernen').tap();
+    await openMode(other);
     await expect(other.locator('.picks')).toBeVisible();
     await page.bringToFront();
     let loads = 0;
