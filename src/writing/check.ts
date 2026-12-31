@@ -38,7 +38,8 @@ const MOST_BESIDE_LINE = 0.1;
 const PLAIN_LINES = 'Il';
 /** How high such a line has to be at least, for else any tick would be one. That it is upright `compare` sees to. */
 const LOWEST_LINE = 40;
-/** The letter asked for wins against a better match that is not better than by this much. */
+/** The letter asked for wins against a better match as long as that is not better by this factor and this much. */
+const BENEFIT = 1.15;
 const HEAD_START = 0.015;
 /** When going over a line again becomes scribbling, in lengths of the shape. */
 const MOST_INK = 2.6;
@@ -223,7 +224,7 @@ class Drawing {
     const own = this.match(form)!.cost;
     // No head start against the mirror, for then it is certain which of the two it is.
     if (ONE_SIDED.includes(form) && (this.match(inMirror(form), HOPELESS + 3 * own)?.cost ?? Infinity) < own) return false;
-    const better = own - HEAD_START;
+    const better = (own - HEAD_START) / BENEFIT;
     return FORMS.every((rival) => {
       // The body of an i is a plain line, and with a foot an l.
       if (lookAlike(form, rival) || (form === 'i' && PLAIN_LINES.includes(rival))) return true;

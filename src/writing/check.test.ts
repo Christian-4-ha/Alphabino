@@ -217,6 +217,18 @@ describe('checking a letter', () => {
     expect(checkLetter(written('~ 40,46 26,50 14,37 16,21 28,16 38,28 42,46 42,0 34,-20 22,-24 8,-18'), 'g')).toBe('fits');
   });
 
+  it('gives the letter asked for a small benefit, but not a large one', () => {
+    // A q and an n written unsteadily, which are a little more like a d and an h.
+    const q = written('- 28,66 22,62 15,56 8,48 7,38 9,27 13,17 19,12 28,8 35,8 43,11 49,18 52,26 54,35 53,46 49,55 43,61 36,63 28,66 | - 53,79 56,66 61,53 62,40 60,23 61,7 64,-8 65,-10');
+    const n = written('- 4,46 7,38 10,29 13,21 15,12 17,8 | - 9,31 13,34 18,38 21,40 26,38 28,33 31,28 34,23 37,17 38,11');
+    expect([checkLetter(q, 'q'), checkLetter(n, 'n')]).toEqual(['fits', 'fits']);
+    // An a and a g, not to be taken for a q and a y.
+    const other = written('- 50,59 43,67 36,75 29,75 26,68 22,56 20,45 18,34 20,25 24,18 30,16 37,16 45,18 49,23 52,28 54,34 | - 49,72 50,56 49,41 49,27 48,12 48,2');
+    const g = written('- 34,33 30,32 25,28 21,23 19,16 19,7 21,1 26,-5 30,-9 36,-11 40,-10 45,-6 47,-2 49,4 48,12 46,19 43,25 38,30 35,32 | - 46,33 47,22 48,4 48,-11 45,-19 43,-24 40,-27 33,-26 26,-23 20,-21');
+    expect(checkLetter(other, 'q')).not.toBe('fits');
+    expect(checkLetter(g, 'y')).not.toBe('fits');
+  });
+
   it('is patient about the line a p or y stands on', () => {
     expect(checkLetter(at(ink('P'), 0, 14), 'P')).toBe('fits');
     expect(checkLetter(at(ink('p'), 0, -14), 'p')).toBe('fits');
