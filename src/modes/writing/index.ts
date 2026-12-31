@@ -30,7 +30,7 @@ const pencil = (x: number, y: number, size = 1): string => `
 const letter = modelOf(['a']);
 const written = letter.map((stroke) => lineOf(stroke, 'sample-ink')).join('');
 
-const picture = (content: string): string => `<svg viewBox="-72 -106 144 140">${linesTo(70)}${content}</svg>`;
+const picture = (content: string): string => `<svg viewBox="-72 -112 144 146">${linesTo(70)}${content}</svg>`;
 const pictures: Record<WritingVariant, string> = {
   free: picture(written + pencil(19, -3, 0.85)),
   // The pencil where it all begins.

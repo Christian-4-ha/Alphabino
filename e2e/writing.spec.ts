@@ -96,6 +96,32 @@ test.describe('the choice before', () => {
   });
 });
 
+for (const [name, viewport] of Object.entries(sizes)) {
+  test.describe(name, () => {
+    test.use({ viewport });
+
+    test('nothing of the drawings on the cards is cut off', async ({ page }) => {
+      await page.goto('./');
+      await expect(page.getByLabel('Name des Kindes')).toBeVisible();
+      await store(page, [{ store: 'profiles', value: child('Willi') }]);
+      await page.goto('./');
+      await button(page, 'Willi').tap();
+      const tooClose = () => page.locator('.start-card svg[viewBox^="-"]').evaluateAll((all) => all.flatMap((node) => {
+        const svg = node as SVGSVGElement;
+        const content = svg.getBBox();
+        const box = svg.viewBox.baseVal;
+        // Half of the thickest line around the drawings.
+        const room = Math.min(content.x - box.x, content.y - box.y,
+          box.x + box.width - content.x - content.width, box.y + box.height - content.y - content.height);
+        return room < 1.5 ? [`${svg.closest('button')!.textContent}: ${room.toFixed(1)}`] : [];
+      }));
+      await button(page, 'Buchstaben schreiben').tap();
+      await expect(page.locator('.start-card svg[viewBox^="-"]')).toHaveCount(2);
+      expect(await tooClose()).toEqual([]);
+    });
+  });
+}
+
 test.describe('writing freely', () => {
   test('shows a picture and an empty field, and says the word only when asked', async ({ page }) => {
     await startWriting(page, ['W']);
