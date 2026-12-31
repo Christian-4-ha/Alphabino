@@ -9,7 +9,7 @@ schon sicher klappt.
 - Für iPad und iPhone im Querformat, nach dem ersten Öffnen auch ohne Internet
 - Mehrere Kinder, jedes mit eigenem Lernstand
 - Große, kleine oder beide Buchstaben auf Schreiblinien, im Spiel umschaltbar mit „A“ und „a“
-- Eigene Fotos und Aufnahmen: Wer Opa Willi kennt, kennt das W
+- Eigene Fotos und Aufnahmen: Wer Opa Willi kennt, kennt das W. Jedes Foto gilt für ausgewählte Kinder oder für alle
 - Keine Werbung, keine Kosten, keine Anmeldung
 
 **App öffnen:** <https://christian-4-ha.github.io/Alphabino/>

@@ -15,6 +15,9 @@ Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild
 - Beim Anlegen fragt das Formular „Für wen?“: jedes Kind einzeln oder „Alle Kinder“. Bei nur einem Kind ist es vorgewählt, bei mehreren muss man wählen. Später änderbar auf der Seite des Bildes.
 - „Alle Kinder“ schließt später angelegte Kinder ein.
 - „Als Standardbild nehmen“ gilt nur für die Kinder, für die das Bild ist. So kann jedes Kind bei L sein eigenes Foto haben.
+- Ein neues Standardbild für alle Kinder ersetzt auch das eigene Standardbild einzelner Kinder; die App sagt vorher, bei wem [Bau].
+- Ändert man, für wen ein Bild ist, bleibt es Standardbild bei den Kindern, die es behalten. Für neue Kinder wird es das nur, wenn es vorher bei allen seinen Kindern Standardbild war und niemand ein anderes gewählt hat [Bau].
+- Sieht ein Kind zu einem Buchstaben sonst kein Bild, erscheint bei ihm das erste mitgelieferte, auch wenn es ausgeblendet ist [Bau].
 - Vorhandene eigene Bilder gelten weiter für alle, bis man sie zuordnet. Gibt es mehrere Kinder und nicht zugeordnete alte Bilder, bietet „Buchstaben“ einmalig an, alle auf einmal zuzuordnen.
 - Wird ein Kind gelöscht, bleiben seine Bilder erhalten, auch wenn sie dann zu keinem Kind gehören; das steht dabei.
 - Aufnahmen von Lauten und Wörtern sowie ausgeblendete mitgelieferte Bilder gelten weiter für alle Kinder.

@@ -103,7 +103,7 @@ Schutz: eine Rechenaufgabe wie 7 × 8, damit niemand eine PIN vergessen kann **[
 - **Sicherung:** alles in eine Datei speichern und wiederherstellen, auch zum Übertragen zwischen iPad und iPhone. Ohne Kinder geht das Wiederherstellen direkt aus dem ersten Formular. Die Geräte gleichen sich nicht automatisch ab.
 - **Über die App:** Lizenzhinweise.
 
-Eigene Bilder gelten für alle Kinder auf dem Gerät. Das Standardbild lässt sich zusätzlich je Kind abweichend festlegen **[Vorschlag]**. Beginnt das Wort eines eigenen Bildes nicht mit dem Buchstaben, warnt die App, lässt es aber zu.
+Eigene Bilder gelten seit 1.2 für ausgewählte Kinder oder für alle **[Du]**, vorher immer für alle; Einzelheiten im Entwurf zu Version 2, Abschnitt 1. Das Standardbild lässt sich je Kind abweichend festlegen **[Vorschlag]**. Beginnt das Wort eines eigenen Bildes nicht mit dem Buchstaben, warnt die App, lässt es aber zu.
 
 ## 5. Ton
 

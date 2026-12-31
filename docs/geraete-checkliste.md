@@ -38,6 +38,8 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 - [ ] Ein Foto direkt mit der Kamera aufnehmen: Es steht richtig herum.
 - [ ] Ein sehr großes Foto aus der Mediathek auswählen: Es erscheint nach kurzer Zeit, die App stürzt nicht ab.
 - [ ] Das eigene Bild kommt im Spiel vor und wird mit seinem Wort angesagt.
+- [ ] Mit zwei Kindern je ein Foto zum selben Buchstaben anlegen: Jedes Kind sieht nur sein eigenes.
+- [ ] Nach dem Update von 1.1 sind alle Fotos und Aufnahmen da. „Buchstaben“ fragt einmal, für wen die Fotos sind.
 
 ## Bedienung
 
