@@ -14,9 +14,10 @@ const THUMBS_SHOWN = 6;
 
 /**
  * Asks once for whom the own `pictures` from before there was a choice are,
- * all of them together. `onAnswer` gets what to tell parents when it is stored.
+ * all of them together. `onAnswer` gets what to tell parents when it is stored,
+ * or nothing if an earlier answer counts that seemed to have failed.
  */
-export function oldPicturesCard(pictures: LetterPicture[], children: Profile[], onAnswer: (text: string) => void): HTMLElement {
+export function oldPicturesCard(pictures: LetterPicture[], children: Profile[], onAnswer: (text?: string) => void): HTMLElement {
   const count = pictures.length;
   let chosen: string[] = [];
   const problem = note();
@@ -47,8 +48,8 @@ export function oldPicturesCard(pictures: LetterPicture[], children: Profile[], 
     problem.textContent = '';
     assign.disabled = keep.disabled = true;
     try {
-      await answerInTime(assignUndecided(audience, getContent('de')));
-      onAnswer(answeredText(audience, children, count));
+      const changed = await answerInTime(assignUndecided(audience, getContent('de')));
+      onAnswer(changed > 0 ? answeredText(audience, children, changed) : undefined);
     } catch {
       problem.textContent = SAVE_PROBLEM;
       assign.disabled = keep.disabled = false;

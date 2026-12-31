@@ -198,6 +198,36 @@ describe('changing for whom a picture is', () => {
     expect(await records()).toEqual(before);
   });
 
+  it('does not count a child that is gone as another one, so the last living child stays', async () => {
+    await add('Lisa', ['willi', 'mia'], true);
+    // As a version that did not know these lists leaves it behind when it deletes a child.
+    const db = await openDatabase();
+    await db.delete('profiles', (await db.getAllKeys('profiles'))[1]);
+    await changeAudience('own:Lisa', (a) => withChild(a, 'willi', false), content);
+    expect(await audiences()).toEqual({ Lisa: ['willi'] });
+    expect(await standards()).toEqual(['Lisa']);
+  });
+
+  it('from all to all keeps every choice', async () => {
+    await add('Lisa', 'all', true);
+    await changeProfile('mia', (p) => ({ ...p, standardOverrides: { L: 'de:lampe' } }));
+    const before = await records();
+    await changeAudience('own:Lisa', everybody, content);
+    expect(await records()).toEqual(before);
+    expect(await standards()).toEqual(['Lisa', 'Lampe']);
+  });
+
+  it('by saving it again takes the role from those it is not for any more', async () => {
+    await add('Lisa', ['willi'], true);
+    await add('Lisa', ['mia'], true);
+    expect(await overrides()).toEqual([{}, { L: 'own:Lisa' }]);
+    await add('Lisa', 'all', true);
+    await add('Lisa', ['willi']);
+    expect((await getSettings()).standards).toEqual({});
+    expect(await overrides()).toEqual([{}, {}]);
+    expect(await standards()).toEqual(['Löwe', 'Löwe']);
+  });
+
   it('does nothing for a picture or a child that is gone', async () => {
     await add('Lisa', ['willi']);
     await changeAudience('own:gone', everybody, content);
@@ -232,7 +262,9 @@ describe('pictures from before there was a choice', () => {
     await saveRecording('letter:L', { id: 'lll', bytes: bytes(9), mime: 'audio/mp4' });
     const untouched = async () => (await records()).filter(([name]) => ['media', 'recordings', 'progress'].includes(name as string));
     const before = await untouched();
-    await assignUndecided(['willi'], content);
+    expect(await assignUndecided(['willi'], content)).toBe(3);
+    // A second answer comes too late.
+    expect(await assignUndecided(['mia'], content)).toBe(0);
     expect(await untouched()).toEqual(before);
     expect(await audiences()).toEqual({ Lisa: ['willi'], Leo: ['willi'], Wanda: ['willi'], Ludwig: 'all' });
     expect(await standards()).toEqual(['Lisa', 'Löwe']);

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { addNotch, child, expectTapSize, openSettings, sizes, store } from './helpers';
 import {
-  button, dialog, drawPhoto, expectReadable, failWrites, openLetter, openPicture, openSection, read, row, start, targets,
+  blockStorage, button, dialog, drawPhoto, expectReadable, failWrites, openLetter, openPicture, openSection, read, row, start, targets,
 } from './settings-helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
@@ -223,6 +223,24 @@ test.describe('pictures from version 1.1', () => {
     await expect(offer(page)).toHaveCount(0);
     await expectAsked(page, 'Willi', 'Lisa');
     await expectAsked(page, 'Mia', 'Löwe');
+  });
+
+  test('are not confirmed for the wrong child when an answer arrives late', async ({ page }) => {
+    await startWithOld(page, ['Lisa', 'Leo']);
+    await openSection(page, 'Buchstaben');
+    const release = await blockStorage(page);
+    await offer(page).getByRole('checkbox', { name: 'Willi' }).tap();
+    await offer(page).getByRole('button', { name: 'Zuordnen' }).tap();
+    await expect(alert(page, 'nicht geklappt')).toBeVisible({ timeout: 10_000 });
+    await release();
+    await expect.poll(() => audiences(page)).toEqual({ Lisa: ['Willi'], Leo: ['Willi'] });
+    await offer(page).getByRole('checkbox', { name: 'Willi' }).tap();
+    await offer(page).getByRole('checkbox', { name: 'Mia' }).tap();
+    await offer(page).getByRole('button', { name: 'Zuordnen' }).tap();
+    await expect(offer(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^L: Löwe und Lisa/ })).toBeVisible();
+    await expect(page.getByText(/ jetzt (nur )?für /)).toHaveCount(0);
+    expect(await audiences(page)).toEqual({ Lisa: ['Willi'], Leo: ['Willi'] });
   });
 
   test('may stay for all, and nobody asks again', async ({ page }) => {

@@ -246,21 +246,33 @@ export function changeAudience(id: string, change: (audience: Audience) => Audie
     const store = tx.objectStore('ownPictures');
     const key = await store.index('id').getKey(id);
     const old = key === undefined ? undefined : await store.get(key);
-    if (key !== undefined && old) await assign(tx, key, old, change(audienceOf(old)), content);
+    if (key === undefined || !old) return [];
+    const audience = audienceOf(old);
+    // An older version leaves the ids of deleted children behind; they are nobody.
+    const children = await childIds(tx);
+    await assign(tx, key, old, change(audience === 'all' ? audience : audience.filter((child) => children.includes(child))), content);
     return [];
   });
 }
 
-/** The answer for all own pictures from before there was a choice, all or none of them. They are not undecided any more. */
-export function assignUndecided(audience: Audience, content: Content): Promise<void> {
-  return changeWithMedia(async (tx) => {
+/**
+ * The answer for all own pictures from before there was a choice, all or none
+ * of them. They are not undecided any more. Returns how many there were: none
+ * if an earlier answer has arrived after all.
+ */
+export async function assignUndecided(audience: Audience, content: Content): Promise<number> {
+  let count = 0;
+  await changeWithMedia(async (tx) => {
     const store = tx.objectStore('ownPictures');
     const [keys, pictures] = [await store.getAllKeys(), await store.getAll()];
     for (const [i, picture] of pictures.entries()) {
-      if (isUndecided(picture)) await assign(tx, keys[i], picture, audience, content);
+      if (!isUndecided(picture)) continue;
+      await assign(tx, keys[i], picture, audience, content);
+      count++;
     }
     return [];
   });
+  return count;
 }
 
 /**

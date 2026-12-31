@@ -54,7 +54,7 @@ export async function exportBackup(
   const children = new Set(profiles.map((p) => p.id));
   const pictures = ownPictures
     .filter((p) => isThere(p.image.mediaId))
-    .map((p) => (p.profileIds ? { ...p, isForAll: undefined, ...fieldsFor(p.profileIds, [...children]) } : p));
+    .map((p) => (p.profileIds ? { ...p, ...fieldsFor(p.profileIds, [...children]) } : p));
   const pictureIds = new Set(pictures.map((p) => p.id));
   /** The recorded word of an own picture that is left out would never be heard. */
   function isReachable(key: string): boolean {
