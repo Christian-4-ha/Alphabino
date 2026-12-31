@@ -59,6 +59,28 @@ Klappt etwas nicht, bitte notieren: Gerät, iOS-Version, was angetippt wurde und
 - [ ] Nach dem Update von 1.1 steht dort bei allen „Noch nicht gespielt“, und das Spiel macht trotzdem bei den bekannten
       Buchstaben weiter.
 
+## Schreiben
+
+Am besten mit einem Kind, das noch nicht oder gerade erst schreibt, einmal mit dem Finger und, falls vorhanden, mit dem
+Apple Pencil. Echte Kinderschrift hat noch kein Test gesehen: Was nicht passt, bitte fotografieren und den verlangten
+Buchstaben dazuschreiben.
+
+- [ ] Der Strich folgt dem Finger ohne spürbare Verzögerung, auch auf dem ältesten Gerät und bei schnellem Kritzeln.
+- [ ] Handballen auflegen und mit dem Finger schreiben, dann mit dem Pencil: Es bleibt kein Fleck vom Ballen, und der Strich
+      reißt nicht ab.
+- [ ] Mit dem Pencil schreiben, solange unter „Einstellungen“ → „Apple Pencil“ das Schreiben mit der Hand („Kritzeln“, auf
+      Englisch Scribble) an ist: Es kommen echte Striche, kein Textfeld und keine Werkzeugleiste, auch bei i-Punkten.
+- [ ] Vom Pencil zum Finger wechseln: Nach vier Sekunden zählt der Finger wieder. Aufschreiben, ob das ein Kind verwirrt.
+- [ ] Am linken Rand beginnen und nach rechts schreiben: Die App geht nicht zurück, nichts scrollt oder vergrößert sich, und
+      der Strich am unteren Rand öffnet nicht den Home-Bildschirm.
+- [ ] „Frei“: Ein richtiger Buchstabe wird ohne „Fertig“ erkannt. Aufschreiben, ob die Pause zu lang ist, oder ob die App
+      schon jubelt, während das Kind noch weiterschreiben will (E, F, I, i, t).
+- [ ] Zehn Buchstaben ohne Hilfe schreiben lassen: Welche richtigen erkennt die App nicht, welche falschen nimmt sie an?
+- [ ] „Fertig“ bei etwas Falschem zeigt die gestrichelten Linien. Findet das Kind Startpunkt und Pfeile ohne Erklärung?
+- [ ] Groß oder klein: Versteht das Kind den gelben Streifen und „A a“? Bei „Beides“ schreibt es beide nebeneinander.
+- [ ] Während des Schreibens kommt eine Mitteilung oder das Kontrollzentrum: Danach geht es normal weiter.
+- [ ] In der Statistik stehen „Frei schreiben“ und „Nachfahren“ getrennt, und die Zahlen stimmen.
+
 ## VoiceOver
 
 Einschalten unter „Einstellungen“ → „Bedienungshilfen“ → „VoiceOver“. Doppeltippen löst dann aus, was vorgelesen wurde.
@@ -80,6 +102,8 @@ Einschalten unter „Einstellungen“ → „Bedienungshilfen“ → „VoiceOve
 
 - [ ] „Sicherung erstellen“, dann „Datei sichern“ und in „Dateien“ ablegen. Dort liegt genau eine Datei.
 - [ ] Ein Kind umbenennen, dann die Datei wiederherstellen: Der alte Name ist zurück, mit Fotos und Aufnahmen.
+- [ ] Vor dem Übertragen zwischen Geräten alle auf dieselbe Version bringen; sie steht unter „Über die App“. Eine ältere
+      Version übernimmt Fotos und Aufnahmen, vergisst aber anderes, zum Beispiel die Statistik.
 - [ ] Die Datei per AirDrop an ein zweites Gerät schicken, dort in „Dateien“ ablegen und wiederherstellen.
 - [ ] Mit einer Sicherung, die in „Dateien“ liegt: Alphabino löschen, neu installieren und öffnen. Im ersten Formular auf
       „Sicherung wiederherstellen“ tippen und die Datei auswählen: Danach stehen alle Kinder da.
@@ -94,7 +118,8 @@ Erst möglich, wenn eine neue Version veröffentlicht ist.
 - [ ] Vor dem Update unter „Einstellungen“ → „Sicherung“ eine Sicherung erstellen und in „Dateien“ ablegen. Aufschreiben,
       wie viele Kinder, eigene Bilder und Aufnahmen es gibt.
 - [ ] Alphabino mit Internet öffnen und ein paar Aufgaben lösen: Das Spiel wird nicht unterbrochen.
-- [ ] Nach etwa einer Minute die App ganz schließen und neu öffnen: Die neue Version ist da, alle Daten auch.
+- [ ] Nach etwa einer Minute die App ganz schließen und neu öffnen: Unter „Über die App“ steht die neue Version, alle Daten
+      sind da.
 - [ ] Nach dem Update die eigenen Fotos und Aufnahmen prüfen: Fotos der Kinder auf der Startseite, eigene Bilder im Spiel,
       dazu unter „Buchstaben“ jede eigene Aufnahme mit „Anhören“. Es fehlt nichts.
 - [ ] Aufschreiben, ob einmal Schließen gereicht hat.

@@ -9,6 +9,9 @@ Niemand soll Töne oder Bilder noch einmal hochladen müssen.
 - Eine Sicherungsdatei aus jeder früheren Version lässt sich in jeder späteren wiederherstellen.
 - Dafür liegt je veröffentlichter Version (1.0, 1.1, 1.2, ...) eine eingefrorene Beispiel-Sicherung und ein Beispiel-Speicherstand bei den Tests. Diese Dateien werden nie angepasst; jede neue Version muss sie vollständig laden, Bilder und Töne Byte für Byte gleich.
 - Scheitert eine Umstellung, bleibt der alte Stand unverändert.
+- Verglichen wird jeder Lernstand vollständig, auch Zahlen je Tag, Serien und die zuletzt gefragten Buchstaben, und auch nach einem Umbau der Datenbank [Bau].
+- Die App zeigt unter „Über die App“ ihre Version. Sie kommt aus `package.json`; ein Test verlangt zu dieser Version einen eingefrorenen Stand, damit beides nicht vergessen wird [Bau].
+- Sicherungen in eine ältere App (geprüft mit 1.1 und 1.2 und einer Datei aus 2.0): Kinder, Fotos und Aufnahmen kommen vollständig an, ohne Fehlermeldung. 1.2 verliert nur die letzte Wahl zwischen „Frei“ und „Nachfahren“; Schreiblernstände hebt sie auf. 1.1 verliert Statistik und Sterne, die letzte Wahl „Gemischt“ und für wen ein Bild ist; dort gelten dann alle Bilder für alle Kinder, und nach dem Update fragt die App neu. Deshalb: vor dem Übertragen alle Geräte aktualisieren [Bau].
 
 ## 1. Eigene Bilder je Kind [Du]
 Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild zu ausgewählten Kindern oder zu allen.
@@ -73,3 +76,7 @@ Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild
 - Niemand bleibt hängen: Nach dem dritten vergeblichen „Fertig“ an den gestrichelten Linien zeigt die App den Buchstaben, und es geht weiter; das zählt als falsch [Bau].
 - Nach der Lösung bleibt die Schrift des Kindes blass hinter dem Musterbuchstaben stehen. Tippen auf den Buchstaben sagt den Laut, der Pfeil unter dem Bild zeigt weitere Bilder [Bau].
 - Es schreibt immer nur ein Finger. Wer nur aufliegt, schreibt nicht; ein Stift geht der Hand vor, und vier Sekunden nach dem Stift zählen Berührungen nicht. Bricht das System einen Strich ab, verschwindet er ganz [Bau].
+- **Statistik für beide Modi:** Über demselben Diagramm stehen zwei Reihen: zuerst die Übung („Lernen“, „Frei schreiben“, „Nachfahren“), darunter die Schreibweise. Zuerst erscheint die Übung mit den neuesten Antworten; bei gleichem Tag die, in der an diesem Tag mehr gelöst wurde. Nur dafür werden Tage der Größe nach verglichen; eine verstellte Uhr zeigt höchstens zuerst eine andere Übung [Bau].
+- Beim Wechsel der Übung bleibt die Schreibweise, sofern es dort etwas zu sehen gibt, sonst erscheint eine gespielte [Bau].
+- Das Diagramm sagt überall „richtig“ und „falsch“; darunter steht, was das bei der Übung heißt: frei, dass das Kind Hilfe gebraucht hat; beim Nachfahren, dass etwas anderes dastand oder es dreimal nicht gepasst hat. Sterne gelten je Übung und Schreibweise: Erkennen ist nicht Schreiben [Bau].
+- **„Lernstand zurücksetzen“** gilt für alle Übungen auf einmal, in einem Schritt. Eine Auswahl wäre eine Frage mehr für etwas Seltenes; das Fenster nennt genau, was gelöscht wird und was bleibt [Bau].

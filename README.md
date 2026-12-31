@@ -2,16 +2,19 @@
 
 <img src="public/icons/icon-192.png" width="96" height="96" alt="App-Symbol: ein roter Buchstabenwürfel mit dem A" />
 
-Alphabino hilft Kindern, Buchstaben zu lernen, bevor sie lesen können. Das Kind sieht einen Buchstaben und sucht unter vier
-Bildern das, das damit anfängt. Tippt es auf den Lautsprecher, hört es den Laut, also „sss“ statt „Es“. Was noch schwerfällt, kommt öfter dran, und regelmäßig ist etwas dabei, das
-schon sicher klappt.
+Alphabino hilft Kindern, Buchstaben zu lernen, bevor sie lesen können. Das Kind sieht einen Buchstaben und sucht unter
+vier Bildern das, das damit anfängt. Tippt es auf den Lautsprecher, hört es den Laut, also „sss“ statt „Es“. Im zweiten
+Spiel sieht es ein Bild und schreibt den Anfangsbuchstaben mit dem Finger. Was noch schwerfällt, kommt öfter dran, und
+regelmäßig ist etwas dabei, das schon sicher klappt.
 
 - Für iPad und iPhone im Querformat, nach dem ersten Öffnen auch ohne Internet
 - Mehrere Kinder, jedes mit eigenem Lernstand
 - Große, kleine, beide oder gemischte Buchstaben auf Schreiblinien: vor dem Spiel auf vier großen Karten gewählt, im Spiel
   umschaltbar mit „A“ und „a“
-- Statistik für Eltern: je Buchstabe richtig und falsch, getrennt nach Groß, Klein und Beides, mit einem Stern für jeden
-  Buchstaben, den das Kind kann
+- Buchstaben schreiben, frei oder auf gestrichelten Linien: Die App erkennt den richtigen Buchstaben von selbst. Zittrige
+  und schiefe zählen auch, Richtung und Reihenfolge der Striche sind egal. Es geht auch mit dem Apple Pencil
+- Statistik für Eltern: je Buchstabe richtig und falsch, getrennt nach Lernen, frei Schreiben und Nachfahren und nach Groß,
+  Klein und Beides, mit einem Stern für jeden Buchstaben, den das Kind kann
 - Eigene Fotos und Aufnahmen: Wer Opa Willi kennt, kennt das W. Jedes Foto gilt für ausgewählte Kinder oder für alle
 - Keine Werbung, keine Kosten, keine Anmeldung
 
@@ -48,7 +51,7 @@ Aktiv wird sie erst beim nächsten Start, nie mitten im Spiel:
    offene Browser-Tabs mit Alphabino schließen.
 3. Neu öffnen. Kinder, Fotos und Lernstände bleiben erhalten.
 
-Zeigt sich noch die alte Version, die Schritte einmal wiederholen.
+Welche Version läuft, steht unter „Einstellungen“ → „Über die App“. Ist es noch die alte, die Schritte einmal wiederholen.
 
 ## Sicherung
 
@@ -57,6 +60,11 @@ Datei mit allem, die man in „Dateien“ oder iCloud Drive ablegt oder per AirD
 Wiederherstellen ersetzt sie alles, was auf dem Gerät ist. Auf einem neuen Gerät geht
 das gleich im ersten Formular mit „Sicherung wiederherstellen“. Die Datei enthält Fotos und Stimmen und gehört nicht in fremde
 Hände.
+
+Jede Version lädt die Sicherungen aller früheren. **Vor dem Übertragen auf ein anderes Gerät erst alle Geräte auf dieselbe
+Version bringen:** Eine ältere App übernimmt zwar Kinder, Fotos und Aufnahmen aus einer neueren Sicherung, aber nicht
+alles andere. Version 1.1 vergisst zum Beispiel die Statistik und für welches Kind ein Bild ist, und wer danach dort sichert,
+hat beides auch in der neuen Datei nicht mehr.
 
 ## Entwicklung
 
@@ -71,7 +79,7 @@ Nötig ist Node.js 22 (ab 22.22.2), 24 (ab 24.15) oder 26 und neuer.
 | `npm run preview` | den gebauten Stand ansehen |
 | `npm run e2e` | Abläufe im Browser; vorher einmal `npx playwright install chromium` |
 | `E2E_WEBKIT=1 npm run e2e` | dasselbe zusätzlich mit WebKit, der Browserengine von Safari; vorher einmal `npx playwright install webkit` |
-| `STATE=1.3 npm run freeze` | vor einer Veröffentlichung den Speicherstand der Version einfrieren |
+| `npm run freeze` | vor einer Veröffentlichung den Speicherstand der Version aus `package.json` einfrieren |
 | `npm run pictures` | Bilder aus Noto Emoji neu schreiben |
 | `npm run icons` | App-Symbole neu zeichnen |
 
