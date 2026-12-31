@@ -576,3 +576,21 @@ it('counts what restoring would replace', async () => {
   await saveSettings({ ...await getSettings(), letterAudio: 'name' });
   expect(await countStored()).toEqual({ profiles: 0, ownPictures: 0, recordings: 0 });
 });
+
+describe('the last way to practise writing', () => {
+  it('is part of the backup, and missing for a child that has not chosen yet', async () => {
+    const children = [child('mia', { writingVariant: 'trace' }), child('ben', { writingVariant: 'free' }), child('willi')];
+    for (const profile of children) await saveProfile(profile);
+    const file = await exported();
+    await clearDatabase();
+    await restoreBackup(await readBackup(file));
+    expect(await listProfiles()).toEqual(children);
+  });
+
+  it('that nobody can have stored means a damaged file', async () => {
+    await saveProfile(child('mia', { writingVariant: 'trace' }));
+    const content = await parse(await exported());
+    content.profiles[0].writingVariant = 'sleep';
+    await expect(readBackup(toFile(content))).rejects.toMatchObject({ reason: 'damaged' });
+  });
+});

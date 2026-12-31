@@ -397,6 +397,26 @@ function shifted(ink: Step[], path: Step[]): Step[] {
   return ink.map((step) => ({ ...step, point: { x: step.point.x + x * scale, y: step.point.y + y * scale } }));
 }
 
+/** Whether `ink` runs along `path` everywhere, but for short pieces. */
+function isFollowed(path: Step[], ink: Step[]): boolean {
+  const inkLines = ink.filter(({ direction }) => direction);
+  let leftOut = 0;
+  let most = LEFT_OUT;
+  for (const step of path) {
+    if (!step.direction) {
+      if (ink.every(({ point }) => distance(point, step.point) > NEAR_DOT)) return false;
+    } else if (follows(step, inkLines)) {
+      leftOut = 0;
+      most = LEFT_OUT;
+    } else {
+      leftOut += STEP;
+      if (step.isEnd) most = LEFT_OUT_AT_END;
+      if (leftOut > most) return false;
+    }
+  }
+  return true;
+}
+
 /**
  * Whether `strokes` follow the `dashed` lines everywhere, which may be those
  * of one letter or of two, at the place where they are shown. Simpler and more
@@ -411,19 +431,12 @@ export function checkTraced(strokes: Strokes, dashed: Strokes): Exclude<Verdict,
   const [inkLines, pathLines] = [ink, path].map((all) => all.filter(({ direction }) => direction)) as [Step[], Step[]];
   const onDashes = inkLines.filter((step) => follows(step, pathLines)).length;
   if (onDashes < LEAST_ON_DASHES * inkLines.length || inkLines.length > MOST_ROUNDS * pathLines.length) return 'no';
-  let leftOut = 0;
-  let most = LEFT_OUT;
-  for (const step of path) {
-    if (!step.direction) {
-      if (ink.every(({ point }) => distance(point, step.point) > NEAR_DOT)) return 'unfinished';
-    } else if (follows(step, inkLines)) {
-      leftOut = 0;
-      most = LEFT_OUT;
-    } else {
-      leftOut += STEP;
-      if (step.isEnd) most = LEFT_OUT_AT_END;
-      if (leftOut > most) return 'unfinished';
-    }
-  }
-  return 'fits';
+  return isFollowed(path, ink) ? 'fits' : 'unfinished';
+}
+
+/** Which of the `dashed` lines are followed everywhere already, whatever else there is. */
+export function tracedLines(strokes: Strokes, dashed: Strokes): boolean[] {
+  const written = steps(strokes);
+  const ink = written.length > 0 ? shifted(written, steps(dashed)) : [];
+  return dashed.map((line) => isFollowed(steps([line]), ink));
 }

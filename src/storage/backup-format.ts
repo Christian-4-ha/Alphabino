@@ -4,6 +4,7 @@ import { CASE_MODES, caseModeOf } from '../learning/case-mode';
 import type { Latest, LetterState, Progress, Stage } from '../learning/progress';
 import { KNOWN_DAYS, KNOWN_STREAK } from '../learning/statistics';
 import type { Day, Statistics, Streak } from '../learning/statistics';
+import { WRITING_VARIANTS } from '../learning/writing-variant';
 import type { WithAudience } from './audience';
 import { Base64Error, fromBase64 } from './base64';
 import { isOwnPictureId } from './ids';
@@ -176,7 +177,7 @@ function metadataOf(file: Fields, media: MediaInfo[]): Omit<Backup, 'media'> {
   const photo = (value: unknown) => ({ mediaId: reference(fieldsOf(value).mediaId, 'image') });
 
   const profiles = unique(listOf(file.profiles, (value): Profile => {
-    const { id: profileId, name, avatar, caseMode, isMixed, active, standardOverrides } = fieldsOf(value);
+    const { id: profileId, name, avatar, caseMode, isMixed, active, standardOverrides, writingVariant } = fieldsOf(value);
     const profile: Profile = {
       id: id(profileId),
       name: text(name, TEXT_LENGTH),
@@ -185,6 +186,7 @@ function metadataOf(file: Fields, media: MediaInfo[]): Omit<Backup, 'media'> {
       ...(isMixed === undefined ? {} : { isMixed: oneOf(isMixed, [true] as const) }),
       active: uniqueLetters(active),
       standardOverrides: byLetter(standardOverrides, id),
+      ...(writingVariant === undefined ? {} : { writingVariant: oneOf(writingVariant, WRITING_VARIANTS) }),
     };
     // It becomes part of an address.
     if (typeof avatar === 'string' && !/^[a-z]{1,40}$/.test(avatar)) damaged();

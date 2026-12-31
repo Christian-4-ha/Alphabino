@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { getContent } from '../content';
 import { seeded } from '../learning/seeded.testkit';
-import { checkLetter, checkPair, checkTraced } from './check';
+import { checkLetter, checkPair, checkTraced, tracedLines } from './check';
 import * as comparing from './compare';
 import { blindly, distorted, plain, remembered, scribble } from './childish.testkit';
 import type { Ink } from './childish.testkit';
@@ -469,5 +469,26 @@ describe('checking a traced letter', () => {
     expect(checkTraced(both, both)).toBe('fits');
     expect(checkTraced(dashed('G'), both)).toBe('unfinished');
     expect(checkTraced(distorted(both, seeded(3), 'light'), both)).toBe('fits');
+  });
+});
+
+describe('tracedLines', () => {
+  const dashed = (form: string): Ink => at(ink(form), 20);
+
+  it('knows the finished lines in any order, however the hand went', () => {
+    const e = dashed('E');
+    expect(tracedLines([], e)).toEqual([false, false, false, false]);
+    expect(tracedLines([e[0]!], e)).toEqual([true, false, false, false]);
+    expect(tracedLines([e[3]!.toReversed(), e[1]!], e)).toEqual([false, true, false, true]);
+    // The stem and the bar on top in one go.
+    expect(tracedLines([[...e[0]!.toReversed(), ...e[1]!]], e)).toEqual([true, true, false, false]);
+    expect(tracedLines(e, e)).toEqual([true, true, true, true]);
+  });
+
+  it('counts a line that is not finished yet for nothing, and a dot when it is touched', () => {
+    const i = dashed('i');
+    expect(tracedLines([i[0]!.slice(0, i[0]!.length / 2)], i)).toEqual([false, false]);
+    expect(tracedLines([i[1]!], i)).toEqual([false, true]);
+    expect(tracedLines(i, i)).toEqual([true, true]);
   });
 });

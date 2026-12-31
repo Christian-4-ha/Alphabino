@@ -1,6 +1,7 @@
 import type { Letter } from '../content';
 import { caseModeOf } from '../learning/case-mode';
 import type { WithChoice } from '../learning/case-mode';
+import type { WritingVariant } from '../learning/writing-variant';
 import { openDatabase } from './db';
 import { addMedia, changeWithMedia } from './media';
 import type { MediaRef, NewMedia } from './media';
@@ -13,6 +14,8 @@ export interface Profile extends WithChoice {
   active: Letter[];
   /** Picture ids that replace the general standard for this child. */
   standardOverrides: Partial<Record<Letter, string>>;
+  /** How it has practised writing last. Missing until it has chosen, and in everything from before version 2.0. */
+  writingVariant?: WritingVariant;
 }
 
 const photoOf = (profile: Profile | undefined): string[] =>
