@@ -95,8 +95,8 @@ describe('createGame', () => {
       return `${game.task.letter} ${game.way}`;
     });
     expect(asked.map((a) => a.slice(2))).toEqual([...Array(4).fill('upper'), ...Array(4).fill('lower')]);
-    // Each letter in turn, also across the change.
-    expect(asked.slice(4).map((a) => a[0])).toEqual(asked.slice(0, 4).map((a) => a[0]));
+    // Four letters leave two others in between, also across the change.
+    asked.forEach((a, i) => expect(asked.slice(Math.max(0, i - 2), i).map((b) => b[0])).not.toContain(a[0]));
   });
 
   it('goes round all pictures of the letter from the standard one', () => {

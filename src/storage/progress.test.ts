@@ -121,16 +121,43 @@ describe('answers of a game', () => {
   });
 });
 
+describe('answers given while the one before is still being saved', () => {
+  it.each([undefined, 1, 2, 3, 4])('are stored in order, each exactly once (failing write: %s)', async (failing) => {
+    const add = answerSaver('mia', letterMode, course);
+    const waiting: Letter[] = ['A', 'L', 'O'];
+    const results: Promise<unknown>[] = [];
+    const give = (letter: Letter) => results.push(add(answer('both', letter)).catch(() => {}));
+    const put = IDBObjectStore.prototype.put;
+    let count = 0;
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
+      // At this moment it is decided what this write contains.
+      const letter = waiting.shift();
+      if (letter) give(letter);
+      if (++count === failing) throw new DOMException('full', 'QuotaExceededError');
+      return put.apply(this, args);
+    });
+    give('M');
+    // Each one can bring another one.
+    for (let i = 0; i < results.length; i++) await results[i];
+    expect(waiting).toEqual([]);
+    await add(answer('both', 'S'));
+    const { both } = await loadWays('mia', letterMode);
+    expect(both).toMatchObject({ taskCount: 5, recent: ['L', 'O', 'S'] });
+    expect(both!.statistics!.days).toEqual({ '2026-12-31': { M: [1, 0], A: [1, 0], L: [1, 0], O: [1, 0], S: [1, 0] } });
+  });
+});
+
 describe('resetting', () => {
   it('removes every way of writing with its statistics, also the progress from before, and nothing else', async () => {
     for (const id of ['mia', 'ben']) await putProgress(id, 'letters', old);
     await save('mia', answer('upper', 'M'), answer('both', 'M'));
     await save('ben', answer('upper', 'M'));
     await changeWays('mia', { modeId: 'letters', variant: 'x' }, (ways) => learnt(ways, answer('upper', 'M'), course));
-    await changeWays('mia', { modeId: 'letters2' }, (ways) => learnt(ways, answer('upper', 'M'), course));
+    // One sorts before the keys of the mode, the other one after them.
+    for (const modeId of ['letters2', 'lettersplus']) await changeWays('mia', { modeId }, (ways) => learnt(ways, answer('upper', 'M'), course));
     await deleteProgress('mia', 'letters');
     expect(await loadWays('mia', letterMode)).toEqual({});
-    expect(await keys()).toEqual(['ben letters', 'ben letters:upper', 'mia letters2:upper']);
+    expect(await keys()).toEqual(['ben letters', 'ben letters:upper', 'mia letters2:upper', 'mia lettersplus:upper']);
   });
 
   it('removes all or nothing', async () => {

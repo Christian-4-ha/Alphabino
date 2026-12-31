@@ -85,5 +85,7 @@ export default defineConfig({
   ],
   test: {
     include: ['src/**/*.test.ts'],
+    // Not UTC, where local time and UTC could be mixed up unnoticed.
+    env: { TZ: 'Europe/Berlin' },
   },
 });

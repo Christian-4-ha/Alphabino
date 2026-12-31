@@ -7,6 +7,8 @@ import type { Ways } from './ways';
 
 /** Stage from which a letter counts as secure, so asking it is a likely success. */
 export const SECURE_STAGE = 4;
+/** So many other letters come between two tasks with the same one, if there are enough. */
+const LETTERS_BETWEEN = 3;
 /** How much less often a known letter comes up than another one that is as sure. */
 const KNOWN_WEIGHT = 1 / 4;
 
@@ -25,26 +27,24 @@ function candidatesOf(way: CaseMode, progress: Progress, active: Letter[]): Cand
   return (usable.length > 0 ? usable : active).map((letter) => ({ letter, way, progress }));
 }
 
-/** Those that leave the most other letters between two tasks with the same one. `recent` are the letters to come in between. */
+/**
+ * Those without the last letters. With few letters fewer are left out, so that
+ * there are still two to choose from: a child would learn a fixed order
+ * instead of the letters. Only two letters have to take turns.
+ */
 function spreadOut(all: Candidate[], recent: Letter[]): Candidate[] {
-  for (let from = 0; from < recent.length; from++) {
-    const others = all.filter(({ letter }) => !recent.slice(from).includes(letter));
-    if (others.length > 0) return others;
-  }
-  return all;
+  const count = new Set(all.map(({ letter }) => letter)).size;
+  const between = Math.min(LETTERS_BETWEEN, Math.max(1, count - 2));
+  const others = all.filter(({ letter }) => !recent.slice(-between).includes(letter));
+  return others.length > 0 ? others : all;
 }
 
-/** Known letters first, then by stage. Among equals one the child has met, and of these the one unseen for longest. */
-function safest(all: Candidate[]): Candidate {
-  const ranks = new Map(all.map((c) => {
-    const { stage, lastSeen } = stateOf(c.progress, c.letter);
-    return [c, [isKnown(c.progress.statistics, c.letter) ? 1 : 0, stage, lastSeen > 0 ? 1 : 0, unseen(c)]];
-  }));
-  return all.reduce((best, c) => {
-    const [a, b] = [ranks.get(c)!, ranks.get(best)!];
-    const at = a.findIndex((value, i) => value !== b[i]);
-    return at >= 0 && a[at] > b[at] ? c : best;
-  });
+/** Known letters before others, then by stage. Several can be equally safe. */
+function safest(all: Candidate[]): Candidate[] {
+  // Stages go up to 5.
+  const rank = ({ progress, letter }: Candidate): number => stateOf(progress, letter).stage + (isKnown(progress.statistics, letter) ? 6 : 0);
+  const highest = Math.max(...all.map(rank));
+  return all.filter((c) => rank(c) === highest);
 }
 
 /** Unsure letters and letters not asked for a while come up more often, known ones only now and then. */
@@ -83,14 +83,14 @@ export function pickTask(ways: Ways, offered: CaseMode[], active: Letter[], rand
   return { letter, way };
 
   function pick(): Candidate {
-    // Rule 1: three other letters between two tasks with the same one, or as many as there are. It holds for all other rules.
+    // Rule 1: three other letters between two tasks with the same one, fewer if there are few. It holds for all other rules.
     const candidates = spreadOut(all, newest!.recent);
 
     // Rule 2: after two misses in a row, the safest letter.
-    if (newest!.missesInRow >= 2) return safest(candidates);
+    if (newest!.missesInRow >= 2) return pickWeighted(safest(candidates), random);
 
-    // Rule 3: at least every fourth task is a secure letter, once there is one.
-    const secure = candidates.filter((c) => isSecure(c.progress, c.letter));
+    // Rule 3: at least every fourth task is a secure letter, once there is one. Known letters are not brought back for that.
+    const secure = candidates.filter((c) => isSecure(c.progress, c.letter) && !isKnown(c.progress.statistics, c.letter));
     if (secure.length > 0 && !hadSecure(ways, offered, active, newest!)) return pickWeighted(secure, random);
 
     // Rule 4: weighted by how unsure the letter is and how long it was not asked.

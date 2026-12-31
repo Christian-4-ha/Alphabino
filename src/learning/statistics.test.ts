@@ -10,6 +10,8 @@ const after = (...answers: number[]): Statistics => answers.reduce<Statistics>(
 
 describe('dayOf', () => {
   it('is the day where the device is, also around midnight', () => {
+    // The unit tests run in Berlin, so that this is another day in UTC.
+    expect(new Date(2026, 0, 5).getTimezoneOffset()).toBe(-60);
     expect(dayOf(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05');
     expect(dayOf(new Date(2026, 11, 31, 23, 59))).toBe('2026-12-31');
   });

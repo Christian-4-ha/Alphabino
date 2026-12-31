@@ -25,9 +25,9 @@ Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild
 ## 2. Mehr Abwechslung [Du]
 - Start mit zehn statt sechs Buchstaben; sind sieben der letzten zehn auf Stufe 3 oder höher, kommt der nächste dazu.
 - Zwischen zwei gleichen Buchstaben liegen mindestens drei andere, sofern genug Buchstaben eingeschaltet sind. Das gilt auch für die Regeln „sicherer Buchstabe“ und „nach zwei Fehlern“ und über Groß/Klein hinweg.
-- Bei weniger Buchstaben liegen so viele andere dazwischen wie möglich; bei vier oder weniger kommen sie deshalb reihum [Bau].
+- Bei wenigen Buchstaben liegen weniger dazwischen: bei vier zwei andere, bei drei einer. So stehen immer mindestens zwei zur Wahl, und das Kind lernt nicht die Reihenfolge statt der Buchstaben. Nur bei zwei Buchstaben wechseln sie sich zwangsläufig ab [Bau].
 - Kinder mit weniger als zehn eingeführten Buchstaben werden beim nächsten Start aufgefüllt [Bau].
-- Nach zwei Fehlern in Folge kommt der sicherste Buchstabe: zuerst einer mit Stern, dann nach Stufe; bei gleicher Stufe lieber einer, den das Kind schon kennengelernt hat, als ein neuer. Die Fehler zählen über alle Schreibweisen [Bau]. Überfordern zehn Buchstaben ein Kind trotzdem, schalten Eltern Buchstaben aus.
+- Nach zwei Fehlern in Folge kommt der sicherste Buchstabe: zuerst einer mit Stern, dann nach Stufe; bei gleicher Stufe entscheidet der Zufall. Die Fehler zählen über alle Schreibweisen [Bau]. Überfordern zehn Buchstaben ein Kind trotzdem, schalten Eltern Buchstaben aus.
 
 ## 3. Auswahl beim Start [Du]
 - Nach dem Antippen des Modus wählt man: Groß, Klein, Beides, Gemischt. Die letzte Wahl des Kindes ist hervorgehoben.
@@ -43,7 +43,7 @@ Bisher galten eigene Bilder für alle Kinder. Künftig gehört jedes eigene Bild
 - Nur gelöste Aufgaben zählen, am Tag der Lösung. Tag ist der Kalendertag, den das Gerät anzeigt. Tage werden nur verglichen, nie sortiert: Eine verstellte Uhr verschiebt höchstens Zahlen auf einen anderen Tag [Bau].
 - Lernstand und Statistik einer Schreibweise liegen in einem Datensatz und werden zusammen gespeichert. Klappt das Speichern nicht, kommt die Antwort mit der nächsten nach [Bau].
 - **Kann das Kind (★):** die letzten fünf Antworten richtig, verteilt auf mindestens zwei Kalendertage. Ein Fehler nimmt den Stern. Buchstaben mit Stern kommen nur noch selten zur Auffrischung.
-- Der Stern bleibt, bis ein Fehler passiert, auch wenn die letzten fünf Antworten später alle auf einen Tag fallen. „Selten“ heißt: ein Viertel des sonstigen Gewichts. Kann ein Kind fast alles, sorgen die drei Buchstaben Abstand und die Regel „sicherer Buchstabe“ dafür, dass sie öfter vorkommen [Bau].
+- Der Stern bleibt, bis ein Fehler passiert, auch wenn die letzten fünf Antworten später alle auf einen Tag fallen. „Selten“ heißt: ein Viertel des sonstigen Gewichts. Die Regel „sicherer Buchstabe“ holt sie nicht zurück, nur nach zwei Fehlern in Folge kommen sie zur Ermutigung. Kann ein Kind fast alles, kommen sie öfter, weil es sonst zu wenige andere gibt [Bau].
 - Gezählt wird je Tag, damit später Zeiträume möglich sind. Die Statistik beginnt mit dem Update bei null und ist Teil der Sicherung. „Lernstand zurücksetzen“ löscht auch sie, mit Hinweis, und zwar für alle Schreibweisen [Bau].
 - Die Übersicht „Lernstand“ zeigt die Schreibweise, die beim Kind eingestellt ist [Bau].
 - Zu finden bei den geschützten Einstellungen auf der Seite des Kindes. Richtig und falsch sind auch ohne Farbe zu unterscheiden; Zahlen sind ablesbar.
