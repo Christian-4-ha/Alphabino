@@ -187,7 +187,8 @@ function withoutSmears(lines: Strokes): Strokes {
 
 /** Whether anything lies between two legs, as the bar of the A does. */
 function hasBar(lines: Strokes, size: number): boolean {
-  const parts = lines.map((line) => evenly(line, Math.ceil(lengthOf(line) / 2)));
+  // In steps that grow with the letter and are too short to skip the place that is looked for.
+  const parts = lines.map((line) => evenly(line, Math.ceil(lengthOf(line) / (REACH_OF_BAR * size))));
   const [points, directions] = [parts.flat(), parts.flatMap((part) => directionsAt(part, 2))];
   /** The point farthest in one direction. */
   const farthest = (x: number, y: number): Point => points.reduce((best, point) => (x * point.x + y * point.y > x * best.x + y * best.y ? point : best));

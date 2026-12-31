@@ -19,11 +19,13 @@ it('takes the bar of the A wherever children put it, but wants one', () => {
   expect(checkLetter(legs.map(pointsOf), 'A')).toBe('unfinished');
 });
 
+const sized = (ink: Ink, size: number): Ink => ink.map((stroke) => stroke.map(({ x, y }) => ({ x: x * size, y: y * size })));
+
 /** How many of 200 drawings of `ink`, by three kinds of unsteady hands, are taken for an A. */
-function accepted(ink: Ink, level: Level): number[] {
+function accepted(ink: Ink, level: Level, size = 1): number[] {
   return [distorted, remembered, blindly].map((make) => {
     const random = seeded(11);
-    return Array.from({ length: 200 }, () => checkLetter(make(ink, random, level), 'A')).filter((verdict) => verdict === 'fits').length;
+    return Array.from({ length: 200 }, () => checkLetter(sized(make(ink, random, level), size), 'A')).filter((verdict) => verdict === 'fits').length;
   });
 }
 
@@ -45,3 +47,15 @@ it('takes an A with its bar at any height from unsteady hands as well', () => {
     for (const count of accepted(ink, 'light')) expect(count, `bar at ${height}`).toBeGreaterThanOrEqual(190);
   }
 }, 60_000);
+
+it('sees the bar, or that there is none, in small and large letters just as well', () => {
+  const bare = legs.map(pointsOf);
+  for (const size of [0.4, 0.5, 0.6, 0.7, 0.85, 1.15, 1.3]) {
+    for (const height of [14, 22, 30, 38, 42]) {
+      // Some of the smallest are too small for any check: half as high as a small letter.
+      const count = accepted([...bare, pointsOf(barAt(height))], 'light', size);
+      for (const hits of count) expect(hits, `bar at ${height}, size ${size}`).toBeGreaterThanOrEqual(size < 0.5 ? 155 : 185);
+    }
+    expect([...accepted(bare, 'light', size), ...accepted(bare, 'medium', size)], `no bar, size ${size}`).toEqual([0, 0, 0, 0, 0, 0]);
+  }
+}, 120_000);
