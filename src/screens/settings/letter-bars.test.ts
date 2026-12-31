@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Progress } from '../../learning/progress';
 import type { LetterResult } from '../../learning/statistics';
-import { barsOf, firstWay, summaryOf, waitingLetters } from './letter-bars';
+import { barsOf, firstWay, playedLast, summaryOf, waitingLetters } from './letter-bars';
 
 const result = (letter: LetterResult['letter'], right = 0, wrong = 0, isKnown = false): LetterResult => ({ letter, right, wrong, isKnown });
 const progress = (over: Partial<Progress> = {}): Progress => ({
@@ -75,6 +75,29 @@ describe('the way of writing shown first', () => {
   it('is the last choice as long as nothing was played', () => {
     expect(firstWay('both', {})).toBe('both');
     expect(firstWay('mixed', {})).toBe('upper');
+  });
+});
+
+describe('the exercise shown first', () => {
+  const on = (days: Record<string, number>): Progress => progress({
+    statistics: { days: Object.fromEntries(Object.entries(days).map(([day, right]) => [day, { M: [right, 1] }])), streaks: {} },
+  });
+
+  it('is the one with the newest answers, in any way of writing', () => {
+    expect(playedLast([{ upper: on({ '2026-12-30': 9 }) }, { upper: on({ '2026-12-01': 1 }), both: on({ '2026-12-31': 1 }) }, {}])).toBe(1);
+    expect(playedLast([{ lower: on({ '2027-01-01': 1 }) }, { both: on({ '2026-12-31': 5 }) }])).toBe(0);
+  });
+
+  it('is the one with more answers if both were played on that day', () => {
+    expect(playedLast([
+      { upper: on({ '2026-12-30': 50, '2026-12-31': 2 }) },
+      { upper: on({ '2026-12-31': 2 }), lower: on({ '2026-12-31': 2 }) },
+    ])).toBe(1);
+    expect(playedLast([{ upper: on({ '2026-12-31': 2 }) }, { upper: on({ '2026-12-31': 2 }) }])).toBe(0);
+  });
+
+  it('is the first one as long as nothing was counted', () => {
+    expect(playedLast([{ upper: progress({ taskCount: 4 }) }, {}, {}])).toBe(0);
   });
 });
 

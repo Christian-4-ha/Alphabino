@@ -165,28 +165,29 @@ describe('answers given while the one before is still being saved', () => {
 });
 
 describe('resetting', () => {
-  it('removes every way of writing with its statistics, also the progress from before, and nothing else', async () => {
+  it('removes all exercises in every way of writing, also the progress from before, and nothing of other children', async () => {
     for (const id of ['mia', 'ben']) await putProgress(id, 'letters', old);
     await save('mia', answer('upper', 'M'), answer('both', 'M'));
     await save('ben', answer('upper', 'M'));
-    await changeWays('mia', { modeId: 'letters', variant: 'x' }, (ways) => learnt(ways, answer('upper', 'M'), course));
-    // One sorts before the keys of the mode, the other one after them.
-    for (const modeId of ['letters2', 'lettersplus']) await changeWays('mia', { modeId }, (ways) => learnt(ways, answer('upper', 'M'), course));
-    await deleteProgress('mia', 'letters');
+    for (const variant of ['free', 'trace']) await changeWays('mia', { modeId: 'write', variant }, (ways) => learnt(ways, answer('lower', 'M'), course));
+    // They sort right before and after the keys of Mia.
+    for (const id of ['mi', 'mia2']) await putProgress(id, 'letters', old);
+    await deleteProgress('mia');
     expect(await loadWays('mia', letterMode)).toEqual({});
-    expect(await keys()).toEqual(['ben letters', 'ben letters:upper', 'mia letters2:upper', 'mia lettersplus:upper']);
+    expect(await keys()).toEqual(['ben letters', 'ben letters:upper', 'mi letters', 'mia2 letters']);
   });
 
   it('removes all or nothing', async () => {
     await putProgress('mia', 'letters', old);
     await save('mia', answer('upper', 'M'));
     const remove = IDBObjectStore.prototype.delete;
-    let count = 0;
     vi.spyOn(IDBObjectStore.prototype, 'delete').mockImplementation(function (this: IDBObjectStore, ...args) {
-      if (++count === 2) throw new DOMException('broken', 'UnknownError');
+      remove.apply(this, args);
+      // The storage fails after the deletion, before all is written.
+      this.transaction.abort();
       return remove.apply(this, args);
     });
-    await expect(deleteProgress('mia', 'letters')).rejects.toThrow('broken');
+    await expect(deleteProgress('mia')).rejects.toThrow();
     expect(await keys()).toEqual(['mia letters', 'mia letters:upper']);
   });
 });
@@ -208,6 +209,7 @@ describe('the statistics', () => {
 
   it('go with the child', async () => {
     await save('mia', answer('upper', 'M'), answer('lower', 'M'));
+    for (const variant of ['free', 'trace']) await changeWays('mia', { modeId: 'write', variant }, (ways) => learnt(ways, answer('both', 'M'), course));
     await deleteProfile('mia');
     expect(await keys()).toEqual([]);
   });

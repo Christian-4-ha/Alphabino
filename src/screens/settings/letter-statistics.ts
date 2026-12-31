@@ -6,15 +6,19 @@ import type { Ways } from '../../learning/ways';
 import { el } from '../dom';
 import { icon } from '../icons';
 import { writingNames } from '../writing-names';
-import { barsOf, firstWay, hasAnswers, isAnswered, summaryOf, waitingLetters, writtenIn } from './letter-bars';
+import type { CountedExercise } from './exercises';
+import { barsOf, firstWay, hasAnswers, isAnswered, playedLast, summaryOf, waitingLetters, writtenIn } from './letter-bars';
 import type { LetterBar } from './letter-bars';
 import { hint } from './parts';
 
 export interface LetterStatistics {
   element: HTMLElement;
-  /** Another state of the same child. The way of writing to be seen stays. */
-  show(ways: Ways, active: Letter[]): void;
+  /** Another state of the same child. What was chosen to be seen stays. */
+  show(progress: Ways[], active: Letter[]): void;
 }
+
+/** One of a few, side by side. */
+interface Tab<T> { value: T; label: string; content: (Node | string)[] }
 
 const EXAMPLE = 'A';
 
@@ -46,36 +50,60 @@ function rowParts(bar: LetterBar, way: CaseMode): HTMLElement[] {
   ];
 }
 
+/** One row of tabs; `choose` hears of the one that is tapped. */
+function tabsOf<T>(label: string, className: string, all: Tab<T>[], choose: (value: T) => void): { element: HTMLElement; mark(value: T): void } {
+  const inputs = all.map((tab, i) => el('input', {
+    type: 'radio', name: className, value: String(i), ariaLabel: tab.label, onchange: () => choose(tab.value),
+  }));
+  return {
+    element: el('fieldset', { className: `tabs ${className}`, ariaLabel: label }, ...all.map(({ content }, i) =>
+      el('label', { className: 'tab' }, inputs[i], el('span', { ariaHidden: 'true' }, ...content)))),
+    mark: (value) => inputs.forEach((input, i) => { input.checked = all[i].value === value; }),
+  };
+}
+
 /**
- * The right and wrong answers for `letters` as bars, one way of writing at a
- * time, for one exercise of the child called `name`. Knows nothing of modes.
+ * The right and wrong answers for `letters` as bars, for one of the `exercises`
+ * and one way of writing at a time, of the child called `name`. `progress` has
+ * what it has learnt in each of the `exercises`, in their order.
  */
 export function letterStatistics(
-  name: string, letters: Letter[], first: { ways: Ways; active: Letter[]; choice: WritingChoice },
+  name: string, letters: Letter[], exercises: readonly CountedExercise[],
+  first: { progress: Ways[]; active: Letter[]; choice: WritingChoice },
 ): LetterStatistics {
-  let { ways, active } = first;
-  let way = firstWay(first.choice, ways);
+  let { progress, active } = first;
+  let shown = playedLast(progress);
+  /** What parents have tapped, or else the last choice of the child. It counts wherever it has something to show. */
+  let wanted = first.choice;
+  let way = firstWay(wanted, progress[shown]);
 
-  const tabs = el('fieldset', { className: 'way-tabs', ariaLabel: 'Schreibweise' }, ...CASE_MODES.map((mode) => el('label', { className: 'way-tab' },
-    el('input', {
-      type: 'radio', name: 'statistics-way', value: mode, ariaLabel: writingNames[mode], checked: mode === way,
-      onchange: () => {
-        way = mode;
-        draw();
-      },
-    }),
-    el('span', { ariaHidden: 'true' }, el('b', {}, formsOf(EXAMPLE, mode).join(' ')), ' ', writingNames[mode]))));
+  const exerciseTabs = tabsOf('Übung', 'exercise-tabs', exercises.map((exercise, i) => ({
+    value: i, label: exercise.fullName, content: [icon(exercise.icon), exercise.name],
+  })), (chosen) => {
+    shown = chosen;
+    way = firstWay(wanted, progress[shown]);
+    draw();
+  });
+  const wayTabs = tabsOf<CaseMode>('Schreibweise', 'way-tabs', CASE_MODES.map((mode) => ({
+    value: mode, label: writingNames[mode], content: [el('b', {}, formsOf(EXAMPLE, mode).join(' ')), ' ', writingNames[mode]],
+  })), (chosen) => {
+    wanted = chosen;
+    way = chosen;
+    draw();
+  });
   const body = el('div', { className: 'statistics__body' });
+  const rules = el('div', { className: 'statistics__rules' });
 
   function emptyState(): HTMLElement[] {
-    const before = ways[way] ? ` Was ${name} früher gelernt hat, ist nicht verloren, nur noch nicht gezählt.` : '';
+    const before = progress[shown][way] ? ` Was ${name} früher gelernt hat, ist nicht verloren, nur noch nicht gezählt.` : '';
     return [
       el('p', { className: 'statistics__empty' }, icon('practise'), 'Noch nicht gespielt'),
-      hint(`Hier siehst du später, welche Buchstaben ${name} schon erkennt und welche noch schwerfallen.${before}`),
+      hint(`${exercises[shown].promise(name)}${before}`),
     ];
   }
 
   function chart(): HTMLElement[] {
+    const ways = progress[shown];
     const bars = barsOf(resultsOf(ways[way]?.statistics, letters), active);
     const known = bars.filter((bar) => bar.isKnown).length;
     const detail = el('p', { className: 'bar-detail', role: 'status' });
@@ -110,18 +138,17 @@ export function letterStatistics(
   }
 
   function draw(): void {
-    body.replaceChildren(...(hasAnswers(ways[way]) ? chart() : emptyState()));
+    exerciseTabs.mark(shown);
+    wayTabs.mark(way);
+    body.replaceChildren(...(hasAnswers(progress[shown][way]) ? chart() : emptyState()));
+    rules.replaceChildren(hint(exercises[shown].rules(name)), hint(exercises[shown].ways));
   }
 
   draw();
   return {
-    element: el('div', { className: 'statistics' }, tabs, body,
-      hint('Es zählt der erste Versuch. Einen Stern gibt es, wenn die letzten fünf Antworten richtig waren, verteilt auf mindestens zwei Tage. '
-        + 'Ein Fehler nimmt ihn wieder weg.'),
-      hint('„Beides“ zählt getrennt: Sind A und a zusammen zu sehen, weiß man nicht, welche Form erkannt wurde. „Gemischt“ zählt bei der Form, '
-        + 'die gerade zu sehen war.')),
-    show(newWays, newActive) {
-      ways = newWays;
+    element: el('div', { className: 'statistics' }, exerciseTabs.element, wayTabs.element, body, rules),
+    show(newProgress, newActive) {
+      progress = newProgress;
       active = newActive;
       draw();
     },

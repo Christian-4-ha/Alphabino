@@ -1,7 +1,6 @@
 import { getContent } from '../../content';
 import { choiceOf } from '../../learning/case-mode';
 import type { Ways } from '../../learning/ways';
-import { MODE_ID } from '../../modes/letters/id';
 import { loadLetterSettings } from '../../storage/pictures';
 import type { LetterSettings } from '../../storage/pictures';
 import { changeProfile, deleteProfile, listProfiles } from '../../storage/profiles';
@@ -15,6 +14,7 @@ import { icon } from '../icons';
 import { answerInTime, troubleMessage } from '../trouble';
 import { childPictures } from './child-pictures';
 import { childFormScreen, childrenScreen } from './children';
+import { countedExercises } from './exercises';
 import { withLetter } from './letter-lists';
 import { letterStatistics } from './letter-statistics';
 import { settingsPage } from './page';
@@ -27,15 +27,15 @@ export const childScreen = (id: string): Screen => settingsPage('children', (pag
   const { content, nav } = page;
   content.append(backButton('Alle Kinder', () => nav.go(childrenScreen)));
   answerInTime(Promise.all([
-    listProfiles(), loadWays(id, { modeId: MODE_ID }), loadLetterSettings(getContent('de')),
-  ])).then(([children, ways, letters]) => {
+    listProfiles(), Promise.all(countedExercises.map(({ exercise }) => loadWays(id, exercise))), loadLetterSettings(getContent('de')),
+  ])).then(([children, progress, letters]) => {
     const child = children.find((c) => c.id === id);
-    if (child) showChild(page, child, ways, letters);
+    if (child) showChild(page, child, progress, letters);
     else nav.go(childrenScreen);
   }, () => content.append(troubleMessage()));
 });
 
-function showChild(page: Page, child: Profile, ways: Ways, letters: LetterSettings[]): void {
+function showChild(page: Page, child: Profile, progress: Ways[], letters: LetterSettings[]): void {
   const { content, root, nav } = page;
   async function remove(): Promise<void> {
     const hasPictures = letters.some(({ pictures }) => pictures.some((p) => p.audience !== 'all' && p.audience.includes(child.id)));
@@ -49,7 +49,7 @@ function showChild(page: Page, child: Profile, ways: Ways, letters: LetterSettin
     if (isDeleted) nav.go(childrenScreen);
   }
 
-  const statistics = statisticsCard(root, child, ways);
+  const statistics = statisticsCard(root, child, progress);
   content.append(
     el('header', { className: 'page-head' },
       avatarImage(child.avatar),
@@ -112,27 +112,27 @@ function activeLetters(child: Profile, onStored: (stored: Profile) => void): HTM
     lettersNote, lastLetterNote);
 }
 
-/** What the child has answered in "Buchstaben lernen". The one place where parents see where it stands. */
+/** What the child has answered in all exercises. The one place where parents see where it stands. */
 function statisticsCard(
-  root: HTMLElement, child: Profile, ways: Ways,
+  root: HTMLElement, child: Profile, progress: Ways[],
 ): { card: HTMLElement; showStored(stored: Profile): void } {
-  let current = ways;
+  let current = progress;
   let { active } = child;
-  const statistics = letterStatistics(child.name, getContent('de').letters, { ways, active, choice: choiceOf(child) });
+  const statistics = letterStatistics(child.name, getContent('de').letters, countedExercises, { progress, active, choice: choiceOf(child) });
   const resetButton = button({ className: 'button button--danger', onTap: () => void reset() }, icon('reset'), 'Lernstand zurücksetzen');
-  resetButton.hidden = Object.keys(ways).length === 0;
+  resetButton.hidden = progress.every((ways) => Object.keys(ways).length === 0);
   const section = card('statistics-title', 'Statistik', [], statistics.element, resetButton);
 
   async function reset(): Promise<void> {
     const isReset = await askToConfirm(root, {
-      title: `Lernstand von ${child.name} zurücksetzen?`,
-      text: 'Das Lernen beginnt wieder mit den ersten Buchstaben, bei Groß, Klein und Beides. '
-        + 'Auch die Statistik wird gelöscht. Das lässt sich nicht rückgängig machen.',
-      confirm: 'Zurücksetzen',
-      act: () => deleteProgress(child.id, MODE_ID),
+      title: `Ganzen Lernstand von ${child.name} zurücksetzen?`,
+      text: 'Buchstaben lernen, frei schreiben und nachfahren: Alles beginnt wieder von vorn, bei Groß, Klein und Beides. '
+        + 'Auch die ganze Statistik wird gelöscht. Das lässt sich nicht rückgängig machen. Bilder und Aufnahmen bleiben.',
+      confirm: 'Alles zurücksetzen',
+      act: () => deleteProgress(child.id),
     });
     if (!isReset) return;
-    current = {};
+    current = current.map(() => ({}));
     statistics.show(current, active);
     // The button that had the focus is gone.
     resetButton.hidden = true;

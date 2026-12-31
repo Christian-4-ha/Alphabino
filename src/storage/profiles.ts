@@ -5,6 +5,7 @@ import type { WritingVariant } from '../learning/writing-variant';
 import { openDatabase } from './db';
 import { addMedia, changeWithMedia } from './media';
 import type { MediaRef, NewMedia } from './media';
+import { allOf } from './progress';
 
 export interface Profile extends WithChoice {
   id: string;
@@ -67,8 +68,7 @@ export async function changeProfile(id: string, change: (profile: Profile) => Pr
 /** Also deletes the child's progress in all modes and its photo. Own pictures stay, even if they are for no child then. */
 export function deleteProfile(id: string): Promise<void> {
   return changeWithMedia(async (tx) => {
-    // An array sorts after every string, so this covers all modes of the profile.
-    await tx.objectStore('progress').delete(IDBKeyRange.bound([id], [id, []]));
+    await tx.objectStore('progress').delete(allOf(id));
     for (let cursor = await tx.objectStore('ownPictures').openCursor(); cursor; cursor = await cursor.continue()) {
       const { profileIds, ...picture } = cursor.value;
       if (profileIds?.includes(id)) await cursor.update({ ...picture, profileIds: profileIds.filter((other) => other !== id) });

@@ -66,6 +66,19 @@ export function firstWay(choice: WritingChoice, ways: Ways): CaseMode {
   return [preferred, ...others].find((way) => hasAnswers(ways[way])) ?? preferred;
 }
 
+/**
+ * Which of several exercises parents see first, by its position: the one that
+ * was played last, as far as the days tell, and most on that day. A clock that
+ * was wrong can only make it another one.
+ */
+export function playedLast(exercises: Ways[]): number {
+  const daysOf = (ways: Ways) => CASE_MODES.flatMap((way) => Object.entries(ways[way]?.statistics?.days ?? {}));
+  const newest = exercises.flatMap(daysOf).reduce((latest, [day]) => (day > latest ? day : latest), '');
+  const counts = exercises.map((ways) => daysOf(ways).filter(([day]) => day === newest)
+    .flatMap(([, letters]) => Object.values(letters)).reduce((sum, [right, wrong]) => sum + right + wrong, 0));
+  return Math.max(0, counts.indexOf(Math.max(...counts)));
+}
+
 /** The `active` letters the child has not met yet in this way of writing. */
 export function waitingLetters(progress: Progress | undefined, active: Letter[]): Letter[] {
   if (!progress) return [];

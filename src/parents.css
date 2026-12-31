@@ -422,19 +422,20 @@
 /* ---- Statistics ---- */
 
 .statistics,
+.statistics__rules,
 .statistics__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.8rem;
 }
 
-.way-tabs {
+.tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-s);
 }
 
-.way-tab {
+.tab {
   position: relative;
   display: grid;
   place-items: center;
@@ -444,12 +445,18 @@
   line-height: 1.15;
 }
 
-.way-tab b {
+.tab span {
+  display: flex;
+  align-items: center;
+}
+
+.tab b,
+.tab .icon {
   margin-right: 0.3rem;
   font-size: 1.25rem;
 }
 
-.way-tab input {
+.tab input {
   position: absolute;
   inset: -2px;
   width: calc(100% + 4px);
@@ -459,16 +466,39 @@
   cursor: pointer;
 }
 
-.way-tab:has(:checked) {
+.tab:has(:checked) {
   border-color: var(--action);
   background: var(--action);
   color: var(--paper);
   font-weight: 700;
 }
 
-.way-tab:has(:focus-visible) {
+.tab:has(:focus-visible) {
   outline: 4px solid var(--ink);
   outline-offset: 3px;
+}
+
+/* What was practised comes first. The names differ in length, and each gets the same room around it. */
+.exercise-tabs {
+  grid-template-columns: repeat(3, auto);
+}
+
+.exercise-tabs .tab {
+  min-height: max(52px, 3.1rem);
+  font-weight: 700;
+}
+
+.exercise-tabs .icon {
+  flex: none;
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+/* How it was written is a question within it, so it is quieter. */
+.way-tabs .tab:has(:checked) {
+  background: color-mix(in srgb, var(--action) 16%, var(--paper));
+  box-shadow: inset 0 0 0 1px var(--action);
+  color: var(--ink);
 }
 
 .statistics__empty {
@@ -511,7 +541,7 @@
 }
 
 /* Yellow alone would hardly show on paper. */
-.statistics .icon [fill='currentColor'] {
+.statistics__body .icon [fill='currentColor'] {
   fill: var(--sun);
   stroke-width: 2;
 }

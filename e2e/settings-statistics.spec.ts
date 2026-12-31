@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { addNotch, child, expectTapSize, openMode, openSettings, sizes, store } from './helpers';
 import { button, dialog, expectReadable, profiles, read, row, start, targets } from './settings-helpers';
+import { openWriting, strokesOf, write } from './writing-helpers';
 
 test.use({ hasTouch: true, viewport: sizes['iPad quer'] });
 
@@ -10,13 +11,14 @@ const card = (page: Page) => page.getByRole('region', { name: 'Statistik' });
 const bars = (page: Page) => card(page).getByRole('list', { name: 'Antworten je Buchstabe' }).getByRole('button');
 const bar = (page: Page, letter: string) => card(page).getByRole('button', { name: new RegExp(`^${letter}: `) });
 const way = (page: Page, name: string) => card(page).getByRole('group', { name: 'Schreibweise' }).getByRole('radio', { name });
+const exercise = (page: Page, name: string) => card(page).getByRole('group', { name: 'Übung' }).getByRole('radio', { name, exact: true });
 const active = (page: Page, name: string) => page.getByRole('group', { name: 'Aktive Buchstaben' }).getByRole('checkbox', { name, exact: true });
 
 type Counts = Record<string, [number, number]>;
-const progress = (counts: Counts, known: string[] = [], introduced: string[] = Object.keys(counts)) => ({
+const progress = (counts: Counts, known: string[] = [], introduced: string[] = Object.keys(counts), day = '2026-12-01') => ({
   states: {}, introduced, taskCount: 9, missesInRow: 0, recent: [],
   statistics: {
-    days: { '2026-12-01': counts },
+    days: { [day]: counts },
     streaks: Object.fromEntries(known.map((letter) => [letter, { right: 5, days: ['2026-12-01', '2026-12-02'] }])),
   },
 });
@@ -137,6 +139,61 @@ test('starts with the last choice, and otherwise with what was played', async ({
   await expect(card(page)).toContainText('„Beides“ zählt getrennt');
 });
 
+test('writing has statistics of its own, freely and along the dashes, and starts with what was played last', async ({ page }) => {
+  await openChild(page, {
+    'letters:upper': progress({ G: [7, 3], M: [5, 0] }, ['M'], ['G', 'M'], '2026-12-29'),
+    'write:free:lower': progress({ M: [2, 4] }, [], ['M', 'L'], '2026-12-30'),
+    'write:trace:upper': progress({ M: [6, 1] }, ['M'], ['M'], '2026-12-28'),
+    'write:trace:both': progress({ A: [1, 0] }, [], ['A'], '2026-12-28'),
+  }, { caseMode: 'upper', active: ['G', 'L', 'M'], writingVariant: 'trace' });
+  await expect(exercise(page, 'Buchstaben frei schreiben')).toBeChecked();
+  await expect(way(page, 'Klein')).toBeChecked();
+  await expect(bar(page, 'm')).toHaveAccessibleName('m: 2 richtig, 4 falsch. Noch kein Stern');
+  await expect(bars(page)).toHaveCount(3);
+  await expect(card(page)).toContainText('kann Willi schon: 0');
+  await expect(card(page)).toContainText('Kommt noch: g');
+  await expect(card(page)).toContainText('Falsch heißt: Willi hat den gestrichelten Buchstaben als Hilfe gebraucht.');
+
+  // The last choice of the child, wherever it has something to show.
+  await exercise(page, 'Buchstaben nachfahren').check();
+  await expect(way(page, 'Groß')).toBeChecked();
+  await expect(bar(page, 'M')).toHaveAccessibleName('M: 6 richtig, 1 falsch. Hat einen Stern');
+  await expect(card(page)).toContainText('Bei „Fertig“ stand etwas anderes da');
+  await way(page, 'Beides').check();
+  await expect(bar(page, 'A a')).toHaveAccessibleName(/^A a: 1 richtig/);
+
+  await exercise(page, 'Buchstaben lernen').check();
+  await expect(way(page, 'Groß')).toBeChecked();
+  await expect(bar(page, 'G')).toHaveAccessibleName('G: 7 richtig, 3 falsch. Noch kein Stern');
+  await expect(card(page)).toContainText('Es zählt der erste Versuch.');
+  await expect(card(page)).not.toContainText('Falsch heißt');
+  await exercise(page, 'Buchstaben frei schreiben').check();
+  await way(page, 'Groß').check();
+  await expect(card(page)).toContainText('Noch nicht gespielt');
+  await expect(card(page)).toContainText('welche Buchstaben Willi schon allein schreibt');
+  await expect(card(page)).not.toContainText('früher');
+
+  // What is chosen stays when the letters below change.
+  await active(page, 'L').uncheck();
+  await expect(exercise(page, 'Buchstaben frei schreiben')).toBeChecked();
+  await expect(way(page, 'Groß')).toBeChecked();
+});
+
+test('what was written appears in the statistics', async ({ page }) => {
+  await start(page, [child('Willi', { active: ['L'] })]);
+  await button(page, 'Fertig').tap();
+  await button(page, 'Willi').tap();
+  await openWriting(page, 'Nachfahren', 'Groß');
+  await write(page, strokesOf('L'));
+  await expect(button(page, 'Nächster Buchstabe')).toBeVisible();
+  await button(page, 'Zum Menü').tap();
+  await openSettings(page);
+  await row(page, 'Willi').tap();
+  await expect(exercise(page, 'Buchstaben nachfahren')).toBeChecked();
+  await expect(way(page, 'Groß')).toBeChecked();
+  await expect(bar(page, 'L')).toHaveAccessibleName('L: 1 richtig, 0 falsch. Noch kein Stern');
+});
+
 test('a child from before says that nothing is lost', async ({ page }) => {
   await openChild(page, { letters: old });
   await expect(card(page)).toContainText('Noch nicht gespielt');
@@ -144,25 +201,41 @@ test('a child from before says that nothing is lost', async ({ page }) => {
   await expect(button(page, 'Lernstand zurücksetzen')).toBeVisible();
 });
 
-test('is reset for all ways of writing after a confirmation', async ({ page }) => {
-  await openChild(page, { 'letters:upper': progress({ G: [1, 0] }), 'letters:both': progress({ M: [2, 0] }), letters: old });
+test('is reset for everything the child has practised after a confirmation', async ({ page }) => {
+  await openChild(page, {
+    'letters:upper': progress({ G: [1, 0] }), 'letters:both': progress({ M: [2, 0] }), letters: old,
+    'write:free:upper': progress({ G: [1, 0] }), 'write:trace:lower': progress({ G: [1, 0] }),
+  });
+  await store(page, [{ store: 'profiles', value: child('Mia') }, { store: 'progress', value: old, key: ['Mia', 'letters'] }]);
   await button(page, 'Lernstand zurücksetzen').tap();
-  await expect(dialog(page)).toHaveAccessibleName('Lernstand von Willi zurücksetzen?');
-  await expect(dialog(page)).toHaveAccessibleDescription(/Groß, Klein und Beides.*Statistik/);
+  await expect(dialog(page)).toHaveAccessibleName('Ganzen Lernstand von Willi zurücksetzen?');
+  await expect(dialog(page)).toHaveAccessibleDescription(/Buchstaben lernen, frei schreiben und nachfahren.*Groß, Klein und Beides.*Statistik.*Bilder und Aufnahmen bleiben/);
   await button(page, 'Abbrechen').tap();
   await expect(bar(page, 'M m')).toBeVisible();
-  expect(await read(page, 'progress')).toHaveLength(3);
+  expect(await read(page, 'progress')).toHaveLength(6);
 
   await button(page, 'Lernstand zurücksetzen').tap();
-  await button(page, 'Zurücksetzen').tap();
+  await button(page, 'Alles zurücksetzen').tap();
   await expect(dialog(page)).toHaveCount(0);
   await expect(card(page)).toContainText('Noch nicht gespielt');
   await expect(card(page)).not.toContainText('früher');
-  await way(page, 'Groß').check();
-  await expect(bars(page)).toHaveCount(0);
+  for (const name of ['Buchstaben lernen', 'Buchstaben frei schreiben', 'Buchstaben nachfahren']) {
+    await exercise(page, name).check();
+    await way(page, 'Groß').check();
+    await expect(bars(page)).toHaveCount(0);
+  }
   await expect(button(page, 'Lernstand zurücksetzen')).toHaveCount(0);
+  // Only that of the other child.
+  expect(await read(page, 'progress')).toEqual([old]);
+  expect(await profiles(page)).toHaveLength(2);
+});
+
+test('can be reset when only writing was practised', async ({ page }) => {
+  await openChild(page, { 'write:trace:lower': progress({ G: [1, 0] }) });
+  await button(page, 'Lernstand zurücksetzen').tap();
+  await button(page, 'Alles zurücksetzen').tap();
+  await expect(card(page)).toContainText('Noch nicht gespielt');
   expect(await read(page, 'progress')).toEqual([]);
-  expect(await profiles(page)).toHaveLength(1);
 });
 
 for (const [name, viewport] of Object.entries(sizes)) {
@@ -175,8 +248,12 @@ for (const [name, viewport] of Object.entries(sizes)) {
       const all = { ...counts, A: [1, 0], M: [888, 777], W: [345, 1] } as Counts;
       await openChild(page, {
         'letters:upper': progress(all, LETTERS), 'letters:both': progress(all, LETTERS),
+        'write:free:upper': progress(all, LETTERS), 'write:trace:both': progress(all, LETTERS),
       }, { caseMode: 'upper', active: LETTERS.slice(0, 24) }, 'Maximiliane-Alexandrinaa');
-      for (const choice of ['Groß', 'Beides']) {
+      for (const [practised, choice] of [
+        ['Buchstaben frei schreiben', 'Groß'], ['Buchstaben nachfahren', 'Beides'], ['Buchstaben lernen', 'Groß'], ['Buchstaben lernen', 'Beides'],
+      ]) {
+        await exercise(page, practised).check();
         await way(page, choice).check();
         await expect(bars(page)).toHaveCount(26);
         await expectReadable(page);

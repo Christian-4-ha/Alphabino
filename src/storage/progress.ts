@@ -19,6 +19,9 @@ export interface Exercise {
  */
 const keyOf = ({ modeId, variant }: Exercise, way: CaseMode): string => [modeId, ...(variant ? [variant] : []), way].join(':');
 
+/** The keys of everything a child has learnt: an array sorts after every string. */
+export const allOf = (profileId: string): IDBKeyRange => IDBKeyRange.bound([profileId], [profileId, []]);
+
 /** The part of an object store that is needed to read. */
 interface Readable {
   get(key: [string, string]): Promise<Progress | undefined>;
@@ -93,17 +96,10 @@ export function answerSaver(profileId: string, exercise: Exercise, course: Cours
   };
 }
 
-/** All ways of writing and variants of a mode, with their statistics and what is left from before version 1.2. */
-export async function deleteProgress(profileId: string, modeId: string): Promise<void> {
+/** What the child has learnt in all modes, with the statistics and what is left from before version 1.2. */
+export async function deleteProgress(profileId: string): Promise<void> {
   const tx = (await openDatabase()).transaction('progress', 'readwrite');
   tx.done.catch(() => {});
-  try {
-    await tx.store.delete([profileId, modeId]);
-    // The semicolon comes right after the colon.
-    await tx.store.delete(IDBKeyRange.bound([profileId, `${modeId}:`], [profileId, `${modeId};`], false, true));
-  } catch (error) {
-    abort(tx);
-    throw error;
-  }
+  await tx.store.delete(allOf(profileId));
   await tx.done;
 }
